@@ -5,9 +5,9 @@
     "private": true,
     "type": "module",
     "dependencies": {
-        "openai": "^7.56.0",
-        "@netlify/functions": "^6.1.1",
-        "@netlify/blobs": "^11.1.9"
+        "openai": "^7.65.0",
+        "@netlify/functions": "^6.1.2",
+        "@netlify/blobs": "^11.1.12"
     },
     "devDependencies": {
         "@netlify/plugin-lighthouse": "^6.0.1"
