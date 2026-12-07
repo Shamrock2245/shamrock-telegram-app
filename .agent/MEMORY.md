@@ -17,8 +17,9 @@
 | **City, State, ZIP** | Fort Myers, FL 33901 |
 | **Full Address** | 1528 Broadway, Fort Myers, FL 33901 |
 | **Main Phone** | (239) 332-2245 |
-| **Spanish Line** | (239) 955-0305 |
-| **Email** | shamrockbailbonds1528@gmail.com |
+| **Spanish Line** | (727) 295-2245 |
+| **Text / SMS Line** | (239) 955-0178 |
+| **Email** | admin@shamrockbailbonds.biz |
 | **Source of Truth** | `src/public/portal-config.js` in `shamrock-bail-portal-site` |
 
 ---
@@ -27,7 +28,7 @@
 
 | Rule | Why |
 |------|-----|
-| **Never migrate the DB from Google Sheets** | Sheets IS the database. GAS reads/writes it. Everything depends on it. |
+| **MongoDB Atlas (`ShamrockBailDB`) is the operational CRM source of truth** | `shamrock-leads` Super CRM (`intake_queue` / `active_bonds`) owns case state; Google Sheets/GAS is the downstream operational ledger & mirror. |
 | **Never use `mode: 'no-cors'`** | It returns opaque responses (fake 200s). We burned a week on this. Use `gasPost()`. |
 | **Never hardcode API keys in frontend code** | Keys go in Netlify env vars or Wix Secrets Manager. Period. |
 | **Never commit `.env` files** | `.env` is in `.gitignore`. Always. |
@@ -48,18 +49,18 @@
 | **Always persist form state** | Use `saveFormSession()` / `loadFormSession()` from `brand.js`. Users accidentally close apps. |
 | **Always use edge functions for latency-critical paths** | Voice init, call routing, county/language detection — all edge. <50ms cold start. |
 | **Always validate `tg.initData` for Telegram requests** | Security at the SDK level. Don't trust raw tokens. |
-| **Always follow the SignNow naming convention** | `Shamrock_<docId>_signer<N>_<caseNumber>` — the webhook parser depends on it. |
+| **Always follow DocuSeal staff-gated issuance** | **DocuSeal (`https://sign.shamrockbailbonds.biz`)** is the sole active signing provider, strictly staff-issued inside Super CRM (`shamrock-leads`). **SignNow is retired**; Telegram mini-apps never create signing links directly. |
 | **Always send Slack alerts on client-facing actions** | New intakes, payments, check-ins, tips — staff must see them immediately. |
 
 ---
 
 ## 🏗 Architecture Rules
 
-1. **GAS is the factory.** All heavy lifting (PDF generation, intake processing, risk analysis, notification dispatch) happens in Google Apps Script.
-2. **Netlify is middleware.** Functions are thin proxies. They format requests, enforce rate limits, and pass through to GAS or AI APIs.
+1. **Super CRM (`shamrock-leads`) + GAS (`@517`) form the backend.** Super CRM owns Match → BondCase → Surety → POA → DocuSeal; GAS (`backend-gas/`, live `@517`) handles operational intake sync, Telegram/Slack alerts, and Sheets ledger mirrors.
+2. **Netlify is middleware.** Functions are thin proxies. They format requests, enforce rate limits, and pass through to GAS/CRM or AI APIs (`/api/send-paperwork` is retired and returns HTTP 409).
 3. **Edge functions for the hot path.** Voice calls, ElevenLabs init, county detection, language detection — anything where latency = dropped calls.
-4. **Wix is the clipboard.** The Wix portal collects data and passes it to GAS. It does not own logic.
-5. **The pipeline is sacred.** `Collect → Normalize → Store → Trigger → AI Process → Handoff` — every feature follows this flow.
+4. **Wix is the clipboard.** The Wix portal collects data and routes cleanly to `paperwork.shamrockbailbonds.biz` / CRM. It never issues DocuSeal packets.
+5. **The pipeline is sacred.** `Collect → Normalize → Store → Trigger → AI Process → Staff-Gated DocuSeal` — every feature follows this flow.
 
 ---
 

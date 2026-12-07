@@ -13,7 +13,7 @@
 | **Grok / xAI** | Alternative AI model (OpenAI-compatible) | `GROK_API_KEY` | `https://api.x.ai/v1` |
 | **ElevenLabs** | Shannon voice agent (Twilio ↔ ElevenLabs Conversational AI) | `ELEVENLABS_API_KEY` + `ELEVENLABS_AGENT_ID` | `https://api.elevenlabs.io/v1/` |
 | **Twilio** | SMS sending + inbound voice routing | `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_PHONE_NUMBER` | `https://api.twilio.com/2010-04-01/` |
-| **SignNow** | Document signing (proxied through GAS) | `SEND_PAPERWORK_SECRET` (shared secret for Netlify→GAS auth) | Via GAS — not called directly |
+| **DocuSeal** | Sole active e-sign engine (**SignNow is retired**) — strictly staff-issued inside Super CRM (`shamrock-leads`) | Staff session inside Super CRM | `https://sign.shamrockbailbonds.biz` |
 | **SwipeSimple** | One-click payment links | None (public link) | Direct embed |
 | **Google Apps Script** | Core backend: intake, status, payments, notifications, signing | `GAS_WEB_APP_URL` | See `shared/ai-client.mjs` |
 
@@ -37,7 +37,7 @@ All functions use ESM (`.mjs`). Shared utilities in `./shared/ai-client.mjs`.
 | `intake-summarizer.mjs` | `/api/summarize` | POST | — | Summarizes intake data for Slack alerts. |
 | `notify-bondsman.mjs` | `/api/notify-bondsman` | POST | — | Multi-channel alert to bondsman (Slack + SMS). |
 | `risk-score.mjs` | `/api/risk-score` | POST | — | AI risk assessment (0–100 flight risk score). |
-| `send-paperwork.mjs` | `/api/send-paperwork` | POST | — | ElevenLabs tool → GAS → SignNow. Sends signing links via email + SMS. |
+| `send-paperwork.mjs` | `/api/send-paperwork` | POST | — | **RETIRED** (HTTP 409 `DIRECT_PAPERWORK_RETIRED`): sends no packet, email, or SMS. Direct signing issuance is strictly staff-gated in Super CRM (`shamrock-leads`). |
 | `sentiment-watchdog.mjs` | `/api/sentiment-watchdog` | POST | — | Analyzes client communication sentiment for risk flags. |
 | `smart-notify.mjs` | `/api/notify` | POST | — | Intelligent notification routing (SMS vs. Slack vs. email). |
 | `status-proxy.mjs` | `/api/status` | POST | — | Proxy for case status lookup against GAS. |

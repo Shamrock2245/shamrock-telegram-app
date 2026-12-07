@@ -11,14 +11,14 @@
 | Field | Value |
 |-------|-------|
 | Specialty | Architecture, security, backend wiring, deployments, system-wide audits |
-| Repos | `shamrock-telegram-app`, `shamrock-bail-portal-site` (full access) |
-| Strengths | Deep codebase analysis, multi-file refactors, GAS↔Netlify bridge work |
-| Tools | MCP servers (ElevenLabs, SignNow, Slack, GitHub, Filesystem) |
+| Repos | `shamrock-telegram-app`, `shamrock-bail-portal-site`, `shamrock-leads` (full access) |
+| Strengths | Deep codebase analysis, multi-file refactors, GAS↔Netlify↔Super CRM bridge work |
+| Tools | MCP servers (ElevenLabs, Wix, Netlify, Slack, GitHub, Filesystem) · DocuSeal / Super CRM (`shamrock-leads`) |
 
 **Antigravity owns:**
-- Netlify function architecture and security hardening
-- GAS backend integration and deployment (`clasp push`)
-- Webhook wiring (ElevenLabs, Twilio, Telegram)
+- Netlify function architecture and security hardening (Note: `https://paperwork.shamrockbailbonds.biz/` is served by `shamrock-leads` `dashboard/routers/pin_portal.py`, while `shamrock-telegram-app` hosts the Netlify Telegram Mini-Apps; DocuSeal signing packets are strictly staff-issued inside Super CRM)
+- GAS backend integration and stable `@517` deployment (`clasp deploy -i`)
+- Webhook wiring (ElevenLabs, Twilio, Telegram) — note Shannon's `request_id_photo` and `id-status` now route directly to `shamrock-leads` Hetzner FastAPI
 - Knowledge base curation (Shannon's county data, agent prompts)
 - These `.agent/` context files
 

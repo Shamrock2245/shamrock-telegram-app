@@ -1,10 +1,12 @@
 # shamrock-telegram-app — STATUS
 
-> **Last verified:** 2026-08-16
-> **Repo:** `Shamrock2245/shamrock-telegram-app` · branch `main`
-> **Hosting:** Netlify (static mini-apps + serverless functions)
-> **Role:** Telegram channel of **Shamrock’s Platform** (intake, document review, staff-reviewed paperwork handoff)
+> **Last verified:** 2026-12-07
+> **Repo:** `Shamrock2245/shamrock-telegram-app` · branch `main`  
+> **Hosting:** Netlify (static mini-apps + serverless functions; note `https://paperwork.shamrockbailbonds.biz/` is served directly by `shamrock-leads` `dashboard/routers/pin_portal.py`)  
+> **Role:** Telegram channel of **Shamrock’s Platform** (intake, document review, staff-reviewed paperwork handoff)  
 > **Prod checklist:** `shamrock-leads/docs/ECOSYSTEM_PROD_CHECKLIST.md` §E
+
+*Note (2026-12-07):* Central GAS factory is live at **`@517` (`V517`)** on its stable `/exec` deployment, `https://paperwork.shamrockbailbonds.biz/` is hosted by `shamrock-leads` (`pin_portal.py` with `sl_portal_attribution` + BlueBubbles-only PIN OTP), and Shannon's `request_id_photo` / `check_id_upload` tools route directly to `shamrock-leads` FastAPI (`/api/paperwork/shannon/*`).
 
 ---
 
