@@ -49,7 +49,7 @@
 | **Always persist form state** | Use `saveFormSession()` / `loadFormSession()` from `brand.js`. Users accidentally close apps. |
 | **Always use edge functions for latency-critical paths** | Voice init, call routing, county/language detection — all edge. <50ms cold start. |
 | **Always validate `tg.initData` for Telegram requests** | Security at the SDK level. Don't trust raw tokens. |
-| **Always follow DocuSeal staff-gated issuance** | **DocuSeal (`https://sign.shamrockbailbonds.biz`)** is the sole active signing provider, strictly staff-issued inside Super CRM (`shamrock-leads`). **SignNow is retired**; Telegram mini-apps never create signing links directly. |
+| **Always follow DocuSeal staff-gated issuance** | **DocuSeal** (https://sign.shamrockbailbonds.biz) is the sole active signing provider, strictly staff-issued inside Super CRM (`shamrock-leads`). **SignNow is retired**; Telegram mini-apps never create signing links directly. |
 | **Always send Slack alerts on client-facing actions** | New intakes, payments, check-ins, tips — staff must see them immediately. |
 
 ---

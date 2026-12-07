@@ -13,7 +13,7 @@
 | **Grok / xAI** | Alternative AI model (OpenAI-compatible) | `GROK_API_KEY` | `https://api.x.ai/v1` |
 | **ElevenLabs** | Shannon voice agent (Twilio ↔ ElevenLabs Conversational AI) | `ELEVENLABS_API_KEY` + `ELEVENLABS_AGENT_ID` | `https://api.elevenlabs.io/v1/` |
 | **Twilio** | SMS sending + inbound voice routing | `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_PHONE_NUMBER` | `https://api.twilio.com/2010-04-01/` |
-| **DocuSeal** | Sole active e-sign engine (**SignNow is retired**) — strictly staff-issued inside Super CRM (`shamrock-leads`) | Staff session inside Super CRM | `https://sign.shamrockbailbonds.biz` |
+| **DocuSeal** | Sole active e-sign engine (**SignNow is retired**) — strictly staff-issued inside Super CRM (`shamrock-leads`) | Staff session inside Super CRM | https://sign.shamrockbailbonds.biz |
 | **SwipeSimple** | One-click payment links | None (public link) | Direct embed |
 | **Google Apps Script** | Core backend: intake, status, payments, notifications, signing | `GAS_WEB_APP_URL` | See `shared/ai-client.mjs` |
 
