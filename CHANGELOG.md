@@ -2,11 +2,6 @@
 
 All notable changes to the Shamrock Telegram channel are recorded here.
 
-## 2026-12-10 — Align inbound voice greetings with Brendan's assistant persona
-
-### Fixed
-- Updated all 10 rotating inbound `first_message` overrides in `netlify/lib/brendan-assistant-greeting.js` (and `tests/brendan-assistant-greeting.test.mjs`) to introduce **"Brendan's assistant at Shamrock Bail Bonds"** instead of `"This is Brendan"`, resolving the persona mismatch with the live ElevenLabs system prompt and `n_greet` workflow node while preserving the English opening and automatic Spanish handoff to Sofia.
-
 ## 2026-12-09 — ElevenLabs post-call POST relay to CRM + GAS
 
 ### Fixed

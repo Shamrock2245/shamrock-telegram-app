@@ -12,25 +12,24 @@ import {
 import { aiPathConversationInitiationClientData } from '../netlify/edge-functions/twilio-voice-inbound.js';
 
 const EXACT_GREETINGS = [
-    "Hi, you've reached Brendan's assistant at Shamrock Bail Bonds. How can I help?",
-    "Shamrock Bail Bonds, this is Brendan's assistant speaking. How can I help?",
-    "Thanks for calling Shamrock Bail Bonds. I'm Brendan's assistant. Are you calling about someone who's been arrested?",
-    "Shamrock Bail Bonds, Brendan's assistant here. What can I do for you?",
-    "Hi, you've reached Shamrock Bail Bonds — I'm Brendan's assistant. Who are you calling about?",
-    "Thanks for calling Shamrock. This is Brendan's assistant. How can I help you today?",
-    "Shamrock Bail Bonds, Brendan's assistant speaking. We're here 24/7. What can I do for you?",
-    "Shamrock Bail Bonds, I'm Brendan's assistant. Is this about someone in custody?",
-    "Hi, this is Brendan's assistant at Shamrock Bail Bonds. I'm here to help. What's going on?",
-    "Hello, Shamrock Bail Bonds. This is Brendan's assistant. Take a breath, I'm here to help. Who are we helping today?",
+    "Hi, this is Brendan at Shamrock Bail Bonds. How can I help?",
+    "Shamrock Bail Bonds, this is Brendan speaking. How can I help?",
+    "Thanks for calling Shamrock Bail Bonds. This is Brendan. Are you calling about someone who's been arrested?",
+    "Shamrock Bail Bonds, this is Brendan. What can I do for you?",
+    "Hi, you've reached Shamrock Bail Bonds. This is Brendan. Who are you calling about?",
+    "Thanks for calling Shamrock. This is Brendan. How can I help you today?",
+    "Shamrock Bail Bonds, this is Brendan. We're here 24/7. What can I do for you?",
+    "Shamrock Bail Bonds, Brendan here. Is this about someone in custody?",
+    "Hi, this is Brendan at Shamrock Bail Bonds. I'm here to help. What's going on?",
+    "Hello, Shamrock Bail Bonds. This is Brendan. Take a breath, I'm here to help. Who are we helping today?",
 ];
 
-test('the greeting list is the 10 verbatim lines aligned with Brendan assistant persona', () => {
+test('the greeting list is the 10 verbatim lines', () => {
     assert.equal(BRENDAN_ASSISTANT_GREETINGS.length, 10);
     assert.deepEqual([...BRENDAN_ASSISTANT_GREETINGS], EXACT_GREETINGS);
     for (const line of BRENDAN_ASSISTANT_GREETINGS) {
-        assert.match(line, /Brendan's assistant/);
-        assert.doesNotMatch(line, /\bthis is Brendan\b(?!'s)/i);
-        assert.doesNotMatch(line, /\bBrendan here\b/i);
+        assert.match(line, /Brendan/);
+        assert.doesNotMatch(line, /assistant/i);
         assert.doesNotMatch(line, /shannon/i);
     }
 });
