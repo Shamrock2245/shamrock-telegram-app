@@ -2,6 +2,11 @@
 
 All notable changes to the Shamrock Telegram channel are recorded here.
 
+## 2026-12-09 — ElevenLabs post-call POST relay to CRM + GAS
+
+### Fixed
+- `netlify/functions/elevenlabs-postcall.mjs` now forwards the full JSON post-call payload via `POST` to Super CRM (`/api/paperwork/shannon/post-call`) and `POST` to GAS (`?source=elevenlabs_webhook`) instead of serializing the entire transcript into a `GET` query string that exceeded URL length limits on longer calls.
+
 ## 2026-10-19 — OpenAI and Blobs call-site smoke test
 
 ### Added

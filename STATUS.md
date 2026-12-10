@@ -1,12 +1,12 @@
 # shamrock-telegram-app — STATUS
 
-> **Last verified:** 2026-12-07
+> **Last verified:** 2026-12-10
 > **Repo:** `Shamrock2245/shamrock-telegram-app` · branch `main`  
 > **Hosting:** Netlify (static mini-apps + serverless functions; note `https://paperwork.shamrockbailbonds.biz/` is served directly by `shamrock-leads` `dashboard/routers/pin_portal.py`)  
 > **Role:** Telegram channel of **Shamrock’s Platform** (intake, document review, staff-reviewed paperwork handoff)  
 > **Prod checklist:** `shamrock-leads/docs/ECOSYSTEM_PROD_CHECKLIST.md` §E
 
-*Note (2026-12-07):* Central GAS factory is live at **`@517` (`V517`)** on its stable `/exec` deployment, `https://paperwork.shamrockbailbonds.biz/` is hosted by `shamrock-leads` (`pin_portal.py` with `sl_portal_attribution` + BlueBubbles-only PIN OTP), and Shannon's `request_id_photo` / `check_id_upload` tools route directly to `shamrock-leads` FastAPI (`/api/paperwork/shannon/*`).
+*Note (2026-12-10):* Central GAS factory is live at **`@518` (`V518`)** on its stable `/exec` deployment, `https://paperwork.shamrockbailbonds.biz/` is hosted by `shamrock-leads` (`pin_portal.py` with `sl_portal_attribution` + BlueBubbles-only PIN OTP + unified staff alerts to `9365`/`7008`/`0178`), Shannon's `inmate-status`, `calculate-premium`, `notify-bondsman`, `schedule-callback`, `create-intake`, `request-id-photo`, `id-status`, and `post-call` tools route directly to `shamrock-leads` FastAPI (`/api/paperwork/shannon/*`), and `netlify/functions/elevenlabs-postcall.mjs` POSTs full JSON to CRM + GAS (eliminating GET URL truncation).
 
 ---
 
