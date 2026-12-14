@@ -11,6 +11,13 @@
 import { brendanAssistantFirstMessageOverride } from '../lib/brendan-assistant-greeting.js';
 
 const ANON_IDS = new Set(['', 'anonymous', 'unknown', 'restricted', 'unavailable']);
+const SOFIA_AGENT_ID = 'agent_9601kjzhjr9sfrct4c40c0eat5rz';
+
+function isSpanishAgentRequest(body, url) {
+    const lang = String(url.searchParams.get('lang') || (body && body.lang) || '').trim().toLowerCase();
+    const agentId = String((body && body.agent_id) || url.searchParams.get('agent_id') || '').trim();
+    return lang === 'es' || agentId === SOFIA_AGENT_ID;
+}
 
 function extractCallerPhone(body, url) {
     const nested = (body && body.dynamic_variables) || {};
@@ -41,11 +48,12 @@ function openingOverride() {
     return brendanAssistantFirstMessageOverride();
 }
 
-function emptyInitPayload() {
-    return {
-        type: 'conversation_initiation_client_data',
-        conversation_config_override: openingOverride(),
-    };
+function emptyInitPayload(isSpanish = false) {
+    const payload = { type: 'conversation_initiation_client_data' };
+    if (!isSpanish) {
+        payload.conversation_config_override = openingOverride();
+    }
+    return payload;
 }
 
 async function lookupCrmMemory(fromNumber) {
@@ -100,12 +108,13 @@ export default async (request) => {
         body = {};
     }
     const url = new URL(request.url);
+    const isSpanish = isSpanishAgentRequest(body, url);
     const callerPhone = extractCallerPhone(body, url);
     if (!callSid) callSid = url.searchParams.get('call_sid') || url.searchParams.get('CallSid') || '';
 
     // No caller ID: do not inject returning_client:no (that can wipe Mem0 context).
     if (!callerPhone) {
-        return new Response(JSON.stringify(emptyInitPayload()), { status: 200, headers });
+        return new Response(JSON.stringify(emptyInitPayload(isSpanish)), { status: 200, headers });
     }
 
     const mem = await lookupCrmMemory(callerPhone);
@@ -119,7 +128,9 @@ export default async (request) => {
             known_defendant: mem.known_defendant || '',
             prior_notes: mem.prior_notes || '',
         },
-        conversation_config_override: openingOverride(),
     };
+    if (!isSpanish) {
+        payload.conversation_config_override = openingOverride();
+    }
     return new Response(JSON.stringify(payload), { status: 200, headers });
 };

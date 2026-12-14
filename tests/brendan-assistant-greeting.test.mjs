@@ -159,3 +159,30 @@ test('inbound voice router always selects Brendan (English) and never rotates to
         BRENDAN_AGENT_ID,
     );
 });
+
+test('elevenlabs-init omits English greeting override for Sofia (lang=es or Sofia agent_id)', async () => {
+    const { default: handler } = await import('../netlify/edge-functions/elevenlabs-init.js');
+    const previousDeno = globalThis.Deno;
+    globalThis.Deno = { env: { get() { return ''; } } };
+    try {
+        const resEs = await handler(new Request('https://example.test/api/elevenlabs-init?lang=es&caller_id=%2B15555550199', {
+            method: 'GET',
+        }));
+        assert.equal(resEs.status, 200);
+        const bodyEs = await resEs.json();
+        assert.equal(bodyEs.type, 'conversation_initiation_client_data');
+        assert.equal(bodyEs.dynamic_variables.caller_phone, '+15555550199');
+        assert.equal(bodyEs.conversation_config_override, undefined);
+
+        const resSofiaId = await handler(new Request('https://example.test/api/elevenlabs-init', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ agent_id: SOFIA_AGENT_ID }),
+        }));
+        assert.equal(resSofiaId.status, 200);
+        const bodySofiaId = await resSofiaId.json();
+        assert.equal(bodySofiaId.conversation_config_override, undefined);
+    } finally {
+        globalThis.Deno = previousDeno;
+    }
+});
