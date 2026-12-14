@@ -9,7 +9,12 @@ import {
     pickBrendanAssistantGreeting,
     brendanAssistantFirstMessageOverride,
 } from '../netlify/lib/brendan-assistant-greeting.js';
-import { aiPathConversationInitiationClientData } from '../netlify/edge-functions/twilio-voice-inbound.js';
+import {
+    aiPathConversationInitiationClientData,
+    BRENDAN_AGENT_ID,
+    SOFIA_AGENT_ID,
+    resolveInboundAgentId,
+} from '../netlify/edge-functions/twilio-voice-inbound.js';
 
 const EXACT_GREETINGS = [
     "Hi, this is Brendan at Shamrock Bail Bonds. How can I help?",
@@ -134,4 +139,23 @@ test('twilio AI path client data keeps dynamic variables and sets first_message'
     assert.equal(jail.dynamic_variables.jail_facility, 'Lee County Jail (Press 0 to talk to inmate)');
     assert.equal(jail.conversation_config_override.agent.first_message, EXACT_GREETINGS[0]);
     assert.ok(EXACT_GREETINGS.includes(jail.conversation_config_override.agent.first_message));
+});
+
+test('inbound voice router always selects Brendan (English) and never rotates to Eric', () => {
+    assert.equal(BRENDAN_AGENT_ID, 'agent_2001kjth4na5ftqvdf1pp3gfb1cb');
+    assert.equal(SOFIA_AGENT_ID, 'agent_9601kjzhjr9sfrct4c40c0eat5rz');
+
+    assert.equal(resolveInboundAgentId(() => ''), BRENDAN_AGENT_ID);
+    const envWithRotate = (k) => ({
+        ELEVENLABS_AGENT_ID: BRENDAN_AGENT_ID,
+        ELEVENLABS_AGENT_ID_2: 'agent_5601kjwvbc4pf92snj0yr44fbpvd',
+        SHANNON_ROTATE_ERIC: 'true',
+    }[k] || '');
+    for (let i = 0; i < 50; i += 1) {
+        assert.equal(resolveInboundAgentId(envWithRotate), BRENDAN_AGENT_ID);
+    }
+    assert.equal(
+        resolveInboundAgentId((k) => (k === 'ELEVENLABS_AGENT_ID' ? 'agent_5601kjwvbc4pf92snj0yr44fbpvd' : '')),
+        BRENDAN_AGENT_ID,
+    );
 });

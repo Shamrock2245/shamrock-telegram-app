@@ -52,6 +52,22 @@ const XML_HEADERS = {
 
 const CANONICAL_VOICE_URL = 'https://shamrock-telegram.netlify.app/api/twilio-voice';
 
+export const BRENDAN_AGENT_ID = 'agent_2001kjth4na5ftqvdf1pp3gfb1cb';
+export const SOFIA_AGENT_ID = 'agent_9601kjzhjr9sfrct4c40c0eat5rz';
+const RETIRED_ERIC_AGENT_ID = 'agent_5601kjwvbc4pf92snj0yr44fbpvd';
+
+/**
+ * Always resolve inbound calls to Brendan (English), who transfers Spanish
+ * callers to Sofia. Retired Eric rotation is permanently disabled.
+ */
+export function resolveInboundAgentId(envGet = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : '')) {
+    const configured = String((typeof envGet === 'function' ? envGet('ELEVENLABS_AGENT_ID') : '') || '').trim();
+    if (!configured || configured === RETIRED_ERIC_AGENT_ID) {
+        return BRENDAN_AGENT_ID;
+    }
+    return configured;
+}
+
 function isWhitelisted(digits) {
     if (EXACT_WHITELIST.has(digits)) return true;
     for (const prefix of PREFIX_WHITELIST) {
@@ -244,15 +260,10 @@ export default async (request, context) => {
 
     try {
         const mem0 = await lookupMem0Context(from);
-        const shannonId = Deno.env.get('ELEVENLABS_AGENT_ID') || 'agent_2001kjth4na5ftqvdf1pp3gfb1cb';
-        const ericId = Deno.env.get('ELEVENLABS_AGENT_ID_2') || 'agent_5601kjwvbc4pf92snj0yr44fbpvd';
-        const rotateEric = (Deno.env.get('SHANNON_ROTATE_ERIC') || 'false').toLowerCase() === 'true';
-        const agentId = rotateEric
-            ? [shannonId, ericId][Math.floor(Math.random() * 2)]
-            : shannonId;
+        const agentId = resolveInboundAgentId((k) => Deno.env.get(k));
         const apiKey = Deno.env.get('ELEVENLABS_API_KEY');
 
-        console.log(`🎙️ Selected agent: ${agentId === ericId ? 'Eric' : 'Shannon'}`);
+        console.log(`🎙️ Selected agent: Brendan (${agentId}; Spanish auto-transfers to Sofia ${SOFIA_AGENT_ID})`);
 
         if (!apiKey) {
             console.error('❌ ELEVENLABS_API_KEY not set!');
