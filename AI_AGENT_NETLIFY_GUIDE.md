@@ -1,41 +1,42 @@
-# 🤖 AI Agent Netlify Guide: Telegram App
+# AI Agent Netlify Guide: Telegram App
 
-Welcome, AI Agent (Manus, Cline, or Antigravity). This is your specific context guide for building, maintaining, and extending the **Shamrock Telegraph App** on Netlify.
+Context for agents changing **shamrock-telegram-app**. Current behavior is also in `STATUS.md` and `.agent/TOOLS.md`.
 
-## 🏗 Infrastructure Context
-This project (`shamrock-telegram-app`) is hosted on **Netlify**. Its primary purpose is to serve as the Frontend and Edge Middleware for the Shamrock Telegram bot operations.
+## What this project is
 
-### Key Rules for AI Agents:
-1. **The Backend is Google Apps Script (GAS)**: 
-   - This app *submits* data to GAS. It does *not* replace GAS. 
-   - Never attempt to migrate the core database away from Google Sheets.
-2. **Follow the `netlify.toml`**:
-   - All redirects, headers, and build commands are defined in `netlify.toml`. Do not create a separate `.htaccess` or try to configure server rules outside of the TOML.
-3. **Secrets Manager vs. Environment Variables**:
-   - For Netlify-specific secrets (like an AI model API key used in a serverless function), use **Netlify Environment Variables**.
-   - Do not commit `.env` files. Ensure `.env` is in the Gitignore.
+Netlify hosts the Telegram Mini App pages and the relays in front of them.
 
----
+1. **shamrock-leads is the system of record** for leads, cases, and paperwork state. Do not treat Google Sheets as that record, and do not move case logic into the browser.
+2. **Pages collect and display.** Intake goes to `/api/crm-intake`. Other mini-app actions go to `/api/miniapp`. Paperwork goes to `/api/paperwork`. None of those pages call the GAS URL.
+3. **GAS is a downstream copy** for allowlisted `/api/miniapp` actions and for tool relays that still forward there. `GAS_WEB_APP_URL` is server-only. A missing URL fails closed.
+4. **`netlify.toml`** holds redirects, headers, and the build (`publish = "."`, `command = "npm install"`). Do not add a separate server config file.
+5. **Secrets** are Netlify env vars. Do not commit `.env`.
 
-## 🚀 Integrating Netlify Best Practices
-Based on the Shamrock Ecosystem Standards, here is how you should implement new features in this repository:
+Clerk-of-court case tracking belongs in shamrock-leads (PR #368). This app does not scrape. Scrapers fail closed and are not a dependency.
 
-### 1. Edge Functions (`netlify/edge-functions/`)
-- Use for intercepting Telegram webhooks if immediate validation is required before passing the payload to GAS.
-- Use for returning localized UI versions based on the user's geographic location.
+Wix only collects and displays. It is not a place to put case logic.
 
-### 2. Blobs (`@netlify/blobs`)
-- Use for caching user session states locally at the edge. 
-- Example: If the user is halfway through an intake form on the Telegram Mini App, cache their answers in a Netlify Blob so that if they close the app, they can resume instantly without waiting for a GAS read operation.
+## Where to put a change
 
-### 3. Serverless Functions (`netlify/functions/`)
-- This is where you should build proxies for external APIs (OpenAI, Grok, ElevenLabs) to keep API keys secure and reduce latency.
-- Example: `netlify/functions/analyze_risk.js` queries OpenAI and returns a risk score to the frontend, bypassing GAS for the AI generation step to ensure immediate feedback to the user.
+### Edge (`netlify/edge-functions/`)
 
----
+Voice start, call routing, county header, language header. Not long jobs and not CRM writes. `elevenlabs-init.js` already reads shamrock-leads memory and must not call GAS.
 
-## 🛠 Development Workflow
-If the user asks you to test changes:
-1. Ensure you are using `netlify dev` to spin up the local server.
-2. Remember that Serverless functions are available at `/.netlify/functions/function-name`. Do not try to access them via an `/api/` path unless a redirect is explicitly set up in `netlify.toml`.
-3. Check the `package.json` for custom build scripts before running a standard deployment.
+### Functions (`netlify/functions/`)
+
+Proxies that need a key: OpenAI, Grok, leads, GAS. The risk endpoint is `risk-score.mjs` at `POST /api/risk-score`. There is no `analyze_risk.js`.
+
+`/api/send-paperwork` must keep returning 409 `DIRECT_PAPERWORK_RETIRED`.
+
+### Blobs
+
+Rate limits only. Do not store the intake form in Blobs. The page uses `sessionStorage`.
+
+## Local checks
+
+1. Node 22 (`.nvmrc`).
+2. `npm test`.
+3. Public routes are whatever `config.path` or `netlify.toml` already maps (often `/api/...`). Confirm the mapping before adding another one.
+4. `netlify dev` when you need the function runtime locally.
+
+Production updates when `main` deploys. Land changes through a pull request. See `.agent/workflows/deploy_telegram.md`.

@@ -1,115 +1,130 @@
-# 🔧 TOOLS — API & Function Map
+# TOOLS — What this repo can call
 
-> Every external API, Netlify function, and edge function in this repo.  
-> Use this as the single source of truth for "what can I call and how?"
+Checked against `netlify.toml` and the function files. Env vars are names only.
 
----
-
-## External APIs
-
-| API | Purpose | Auth Env Var | Base URL |
-|-----|---------|-------------|----------|
-| **OpenAI** (GPT-4o-mini) | Chat, risk scores, charge analysis, translations, summaries | `OPENAI_API_KEY` | Default (or `OPENAI_BASE_URL` if AI Gateway) |
-| **Grok / xAI** | Alternative AI model (OpenAI-compatible) | `GROK_API_KEY` | `https://api.x.ai/v1` |
-| **ElevenLabs** | Shannon voice agent (Twilio ↔ ElevenLabs Conversational AI) | `ELEVENLABS_API_KEY` + `ELEVENLABS_AGENT_ID` | `https://api.elevenlabs.io/v1/` |
-| **Twilio** | SMS sending + inbound voice routing | `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_PHONE_NUMBER` | `https://api.twilio.com/2010-04-01/` |
-| **DocuSeal** | Sole active e-sign engine (**SignNow is retired**) — strictly staff-issued inside Super CRM (`shamrock-leads`) | Staff session inside Super CRM | https://sign.shamrockbailbonds.biz |
-| **SwipeSimple** | One-click payment links | None (public link) | Direct embed |
-| **Google Apps Script** | Core backend: intake, status, payments, notifications, signing | `GAS_WEB_APP_URL` | See `shared/ai-client.mjs` |
+System of record for leads, cases, and paperwork state: `Shamrock2245/shamrock-leads`.  
+Pages only collect and display. Secrets stay in Netlify.
 
 ---
 
-## Netlify Serverless Functions (`netlify/functions/`)
+## External systems
 
-All functions use ESM (`.mjs`). Shared utilities in `./shared/ai-client.mjs`.
+| System | Role here | Auth env (names) | Base |
+|--------|-----------|------------------|------|
+| shamrock-leads | Intake, paperwork portal, voice memory, post-call | `GAS_API_KEY` or `LEADS_INTERNAL_TOKEN`. Paperwork proxy uses the leads base URL, not that key. | `SHANNON_LEADS_URL` or `LEADS_API_URL` or `CRM_API_URL`, else `https://leads.shamrockbailbonds.biz` |
+| Google Apps Script | Downstream copy for `/api/miniapp` and some relays | `GAS_WEB_APP_URL` (alias `GAS_ENDPOINT`), `GAS_API_KEY` | Server only. No client constant. |
+| OpenAI | Concierge, charges, explain, summarize, translate, smart-notify, some digests | `OPENAI_API_KEY`, optional `OPENAI_BASE_URL` | OpenAI SDK default, or that base URL |
+| Grok / xAI | `risk-score` (falls back to `OPENAI_API_KEY` if `GROK_API_KEY` is unset) | `GROK_API_KEY` | `https://api.x.ai/v1` |
+| ElevenLabs | Inbound voice register-call | `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID` | `https://api.elevenlabs.io/v1/convai/twilio/register-call` |
+| Twilio | Inbound voice signature and office transfer | `TWILIO_AUTH_TOKEN`, `TWILIO_ACCOUNT_SID`, optional `TWILIO_VOICE_WEBHOOK_URL` | Used from edge functions |
+| DocuSeal | Staff-issued signing pages the paperwork app embeds | Staff session in shamrock-leads | `https://sign.shamrockbailbonds.biz` |
+| SwipeSimple | Payment link opened by the payment page | None in this repo | `SHAMROCK_PAYMENT_LINK` in `shared/brand.js` |
 
-| Function | Route | Method | Rate Limit | Purpose |
-|----------|-------|--------|-----------|---------|
-| `ai-concierge.mjs` | `/api/chat` | POST | 10/min | 24/7 chat bot. GPT-4o-mini with Shannon persona. Streams via SSE. |
-| `charge-analyzer.mjs` | `/api/charges` | POST | — | Analyzes criminal charges. Returns severity, explanation, bail range. |
-| `checkin-geo-alert.mjs` | `/api/checkin-geo-alert` | POST | — | Geo-fence alert when check-in location is suspicious. |
-| `compliance-digest.mjs` | `/api/compliance-digest` | POST | — | Scheduled digest of compliance metrics for staff. |
-| `court-reminder.mjs` | `/api/court-reminder` | POST | — | Sends court date reminders via SMS. |
-| `daily-briefing.mjs` | `/api/daily-briefing` | POST | — | Morning briefing: new cases, upcoming courts, overdue check-ins. |
-| `document-explainer.mjs` | `/api/explain` | POST | — | Explains bail bond documents in plain English. |
-| `elevenlabs-postcall.mjs` | `/api/elevenlabs-postcall` | POST | — | Webhook: ElevenLabs post-call data (transcript, summary) → GAS. |
-| `engagement-watchdog.mjs` | `/api/engagement-watchdog` | POST | — | Flags defendants who stopped checking in. |
-| `intake-summarizer.mjs` | `/api/summarize` | POST | — | Summarizes intake data for Slack alerts. |
-| `notify-bondsman.mjs` | `/api/notify-bondsman` | POST | — | Multi-channel alert to bondsman (Slack + SMS). |
-| `risk-score.mjs` | `/api/risk-score` | POST | — | AI risk assessment (0–100 flight risk score). |
-| `send-paperwork.mjs` | `/api/send-paperwork` | POST | — | **RETIRED** (HTTP 409 `DIRECT_PAPERWORK_RETIRED`): sends no packet, email, or SMS. Direct signing issuance is strictly staff-gated in Super CRM (`shamrock-leads`). |
-| `sentiment-watchdog.mjs` | `/api/sentiment-watchdog` | POST | — | Analyzes client communication sentiment for risk flags. |
-| `smart-notify.mjs` | `/api/notify` | POST | — | Intelligent notification routing (SMS vs. Slack vs. email). |
-| `status-proxy.mjs` | `/api/status` | POST | — | Proxy for case status lookup against GAS. |
-| `translate.mjs` | `/api/translate` | POST | — | Real-time translation (primarily English ↔ Spanish). |
+SignNow is retired. This repo has no Slack webhook env var. Alerts that go to Slack are GAS `post_slack_message` from the server.
 
-### Shared Modules (`netlify/functions/shared/`)
-
-| Module | Purpose |
-|--------|---------|
-| `ai-client.mjs` | OpenAI/Grok client factory, `GAS_ENDPOINT`, CORS headers, `jsonResponse()`, `errorResponse()`, `parseBody()`, `checkRateLimit()` |
-| `rate-limiter.mjs` | IP-based rate limiting using `@netlify/blobs`. Per-function limits. |
+Not used by this code: `GAS_WEBHOOK_URL`, `SLACK_WEBHOOK_URL`, `TWILIO_PHONE_NUMBER`, `TELEGRAM_WEBHOOK_SECRET`.
 
 ---
 
-## Netlify Edge Functions (`netlify/edge-functions/`)
+## Functions (`netlify/functions/`)
 
-Edge functions run on **Deno** at the CDN edge. Near-zero cold start (<50ms). Used for latency-critical paths.
+Default IP rate limit is 20 requests per 60 seconds where `checkRateLimit` is used. Exceptions are noted.
 
-| Function | Route | Purpose |
-|----------|-------|---------|
-| `elevenlabs-init.js` | `/api/elevenlabs-init` | Conversation initiation webhook. Returns caller ID + personalized first message for Shannon. |
-| `twilio-voice-inbound.js` | `/api/twilio-voice` | **Smart Call Router.** Whitelist check → office phones or ElevenLabs AI. Sequential ring with AI fallback. |
-| `county-detect.js` | `/*` (middleware) | Detects user's county from IP/geo. Injects `x-detected-county` header. |
-| `language-detect.js` | `/*` (middleware) | Detects user's preferred language from `Accept-Language` header. |
+| File | Route | Notes |
+|------|-------|-------|
+| `ai-concierge.mjs` | `POST /api/chat` | AI Concierge, `gpt-4o-mini`, SSE. 10/min. |
+| `charge-analyzer.mjs` | `POST /api/charges` | Charge analysis. |
+| `checkin-geo-alert.mjs` | `POST /api/checkin-geo-alert` | Geo alert. Telegram `initData` or `X-GAS-API-Key`. |
+| `compliance-digest.mjs` | `/api/compliance-digest` | No schedule. 410 unless `COMPLIANCE_DIGEST_ENABLED` is `true`. |
+| `court-reminder.mjs` | scheduled `@hourly` | Also redirected at `/api/court-reminder`. |
+| `crm-intake.mjs` | `POST /api/crm-intake` | shamrock-leads `/api/intake/submit`. 20 per 10 min per Telegram user. Does not call GAS. |
+| `daily-briefing.mjs` | scheduled `0 12 * * *` | Also `/api/daily-briefing`. |
+| `document-explainer.mjs` | `POST /api/explain` | |
+| `elevenlabs-postcall.mjs` | `POST /api/elevenlabs-postcall` | shamrock-leads `/api/paperwork/shannon/post-call` and GAS. |
+| `engagement-watchdog.mjs` | scheduled `0 */2 * * *` | Also `/api/engagement-watchdog`. |
+| `gas-tool.mjs` | `POST /api/gas-tool` | Fail closed without `EL_TOOL_RELAY_SECRET`. Allowlist in the file (13 tool names, including `send_paperwork` forwarded to GAS — not the retired HTTP route). |
+| `intake-summarizer.mjs` | `POST /api/summarize` | |
+| `miniapp-gas.mjs` | `POST /api/miniapp` | See actions below. Lookups 10 / 10 min, writes 30 / 10 min, per Telegram user. Store errors fail closed. |
+| `notify-bondsman.mjs` | `POST /api/notify-bondsman` | shamrock-leads intake, then GAS even if the CRM call failed. Checks `SEND_PAPERWORK_SECRET` only when that env var is set (does not fail closed when it is unset). |
+| `paperwork-proxy.mjs` | `GET` or `POST /api/paperwork` | shamrock-leads `/api/portal/send-pin`, `verify-pin`, `session`, `id-ocr`, `selfie`, `remaining-fields`. |
+| `risk-score.mjs` | `POST /api/risk-score` | Grok. Score only; not a bond decision. |
+| `send-paperwork.mjs` | `POST /api/send-paperwork` | **Retired.** 409 `DIRECT_PAPERWORK_RETIRED`. Sends nothing. |
+| `sentiment-watchdog.mjs` | scheduled `0 */4 * * *` | Also `/api/sentiment-watchdog`. |
+| `shannon-tool.mjs` | `POST /api/shannon-tool` | Fail closed without `SHANNON_TOOL_SECRET`. Allowlist: `send_sms`, `schedule_callback`, `check_caller_history`. |
+| `smart-notify.mjs` | `POST /api/notify` | |
+| `status-proxy.mjs` | `POST /api/status` | **Retired.** 410. Use `/api/miniapp`. |
+| `translate.mjs` | `POST /api/translate` | |
+
+### `/api/miniapp` actions
+
+Writes: `telegram_mini_app_intake`, `telegram_mini_app_upload`, `telegram_payment_log`, `telegram_checkin_log`, `telegram_client_update`.
+
+Lookups (verified phone only): `telegram_payment_lookup`, `telegram_status_lookup`.
+
+`telegram_document_lookup` returns 503 and does not call GAS. `caseNumber` returns 403.
+
+### Shared modules
+
+| Module | Role |
+|--------|------|
+| `shared/ai-client.mjs` | OpenAI/Grok clients, `GAS_ENDPOINT`, `gasApiKey()`, CORS, `checkRateLimit` |
+| `shared/crm-intake.mjs` | `submitCrmIntake`, `scanIdImage`, leads base URL |
+| `shared/rate-limiter.mjs` | Blobs sliding window. Default fail-open. `/api/miniapp` opts into fail-closed. |
+| `shared/telegram-init-data.mjs` | `initData` and contact HMAC checks |
 
 ---
 
-## Frontend Shared Utilities (`shared/brand.js`)
+## Edge functions (`netlify/edge-functions/`)
 
-| Function | Purpose |
-|----------|---------|
-| `initTelegram()` | SDK init: `tg.expand()`, `enableClosingConfirmation()`, `tg.ready()` |
-| `initTheme()` | Apply saved theme (dark/light) from localStorage |
-| `toggleTheme()` | Swap themes + haptic feedback |
-| `formatPhone(value)` | Format digits → `(XXX) XXX-XXXX` |
-| `isValidEmail(email)` | Regex email validation |
-| `isValidPhone(phone)` | 10-digit check |
-| `gasPost(endpoint, payload)` | **The canonical GAS fetch helper.** `text/plain`, `redirect: 'follow'`, JSON parsed. |
-| `captureLocationTiered(opts)` | Race Telegram SDK, coarse, and GPS. First valid result wins. Manual fallback. |
-| `saveFormSession(key, data)` | Persist form state to `sessionStorage` |
-| `loadFormSession(key)` | Restore form state |
-| `clearFormSession(key)` | Remove stored form state |
-| `debounce(fn, delay)` | Standard debounce (default 300ms) |
+| File | Path | Role |
+|------|------|------|
+| `elevenlabs-init.js` | `/api/elevenlabs-init` | Brendan greeting. Memory: shamrock-leads `/api/agent-brain/memory/lookup`. No GAS. |
+| `twilio-voice-inbound.js` | `/api/twilio-voice` | Registers Brendan unless `ELEVENLABS_AGENT_ID` is some other non-Eric id. Does not swap the agent to Sofia. Eric id is retired. `SHANNON_LIVE=false`, or a whitelisted caller, rings the office first. `buildDialTwiML` can still redirect to the AI after that dial. |
+| `twilio-voice-fallback.js` | `/api/twilio-voice-fallback` | Office ring. |
+| `twilio-transfer-office.js` | `/api/twilio-transfer-office` | Live transfer. Auth: `ELEVENLABS_TOOL_SECRET` or `GAS_API_KEY`. |
+| `county-detect.js` | `/*` | Seven counties. Skips `/api/*`. |
+| `language-detect.js` | `/*` | es, ht, fr, pt. |
+| `gas-proxy.js` | `/api/gas-proxy` | Wix server → GAS. Errors if `GAS_WEB_APP_URL` is unset. |
 
-### Constants
+---
 
-| Constant | Value |
-|----------|-------|
-| `SHAMROCK_GAS_ENDPOINT` | `https://script.google.com/macros/s/AKfycby.../exec` |
+## Client helpers (`shared/brand.js`)
+
+| Symbol | Behavior |
+|--------|----------|
+| `initTelegram`, `initTheme`, `toggleTheme` | Telegram SDK and theme (`localStorage` key `shamrock-theme` only) |
+| `formatPhone`, `isValidEmail`, `isValidPhone` | Input checks |
+| `gasPost` | Ignores the endpoint argument. POST `/api/miniapp`. |
+| `miniappPost`, `miniappLookup` | Same API. Lookups request a Telegram contact. |
+| `captureLocationTiered` | Telegram, coarse, and GPS. First success wins. |
+| `saveFormSession`, `loadFormSession`, `clearFormSession` | `sessionStorage` |
+| `debounce` | Default 300ms |
 | `SHAMROCK_PHONE` | `(239) 332-2245` |
-| `SHAMROCK_PAYMENT_LINK` | `https://swipesimple.com/links/lnk_07a13e...` |
+| `SHAMROCK_MINIAPP_API` | `/api/miniapp` |
+| `SHAMROCK_PAYMENT_LINK` | SwipeSimple URL in that file |
+
+There is no `SHAMROCK_GAS_ENDPOINT`.
 
 ---
 
-## Environment Variables (Netlify Dashboard)
+## Env var names
 
-| Variable | Used By |
-|----------|---------|
-| `OPENAI_API_KEY` | `ai-concierge`, `charge-analyzer`, `risk-score`, `translate`, etc. |
-| `OPENAI_BASE_URL` | Optional — set if using Netlify AI Gateway |
-| `GROK_API_KEY` | `sentiment-watchdog`, alternative AI calls |
-| `GAS_WEB_APP_URL` | All functions that proxy to GAS |
-| `ELEVENLABS_API_KEY` | `twilio-voice-inbound` (edge), `elevenlabs-postcall` |
-| `ELEVENLABS_AGENT_ID` | `twilio-voice-inbound` (edge) |
-| `ELEVENLABS_TOOL_SECRET` | Auth for ElevenLabs→Netlify tool calls |
-| `TWILIO_ACCOUNT_SID` | `send-paperwork` SMS sending |
-| `TWILIO_AUTH_TOKEN` | `send-paperwork` SMS sending |
-| `TWILIO_PHONE_NUMBER` | `send-paperwork` SMS from number |
-| `SEND_PAPERWORK_SECRET` | `send-paperwork` shared secret auth |
-| `TELEGRAM_BOT_TOKEN` | Telegram Bot API (used in GAS, referenced in Netlify) |
-| `TELEGRAM_WEBHOOK_SECRET` | Webhook verification |
+| Name | Used by |
+|------|---------|
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL` | AI functions |
+| `GROK_API_KEY` | `risk-score` |
+| `GAS_WEB_APP_URL`, `GAS_ENDPOINT` | Anything that forwards to GAS |
+| `GAS_API_KEY` | Mini-app forward, CRM key fallback, some edge auth |
+| `LEADS_INTERNAL_TOKEN` | CRM key if `GAS_API_KEY` is unset |
+| `SHANNON_LEADS_URL`, `LEADS_API_URL`, `CRM_API_URL` | Leads base URL |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID` | Voice register-call. Empty or the retired Eric id resolves to Brendan. |
+| `ELEVENLABS_TOOL_SECRET` | Optional `?secret=` on GAS tool forwards. Also post-call CRM key and transfer auth. |
+| `EL_TOOL_RELAY_SECRET` | Required bearer for `/api/gas-tool` |
+| `SHANNON_TOOL_SECRET` | Required bearer for `/api/shannon-tool` |
+| `SEND_PAPERWORK_SECRET` | `notify-bondsman` when set. The retired send-paperwork route does not send. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VOICE_WEBHOOK_URL` | Voice edge |
+| `SHANNON_LIVE` | `false` rings the office before the AI |
+| `TELEGRAM_BOT_TOKEN` | `initData` HMAC |
+| `COMPLIANCE_DIGEST_ENABLED` | Must be `true` or the digest returns 410 |
 
----
-
-*See also: [MEMORY.md](./MEMORY.md) for rules about how to use these tools, [AGENTS.md](./AGENTS.md) for who owns what.*
+See [MEMORY.md](./MEMORY.md) and [AGENTS.md](./AGENTS.md).

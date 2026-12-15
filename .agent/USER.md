@@ -32,7 +32,7 @@ Brendan reviews all code changes, sets priorities, and is the final decision-mak
 | Tech literacy | Low to medium |
 | Time pressure | Extreme — every minute feels like an hour |
 | What they need | Speed, reassurance, clear next steps |
-| Touchpoints | Shannon (voice/chat), Intake mini app, Payment mini app, signing links |
+| Touchpoints | Brendan on the inbound voice line, AI Concierge chat, Intake, Payment. Signing links are staff-issued in shamrock-leads. This app does not create them. |
 
 **Design for them:** Giant buttons (≥44px). No jargon. Progress indicators. Session persistence so they don't lose data if they close the app.
 
@@ -55,7 +55,7 @@ Brendan reviews all code changes, sets priorities, and is the final decision-mak
 |-------|--------|
 | Access | Desktop (Dashboard) + Mobile (Slack alerts) |
 | What they need | Instant visibility into new intakes, signing status, payments |
-| Touchpoints | Slack alerts, Google Sheets Dashboard, SignNow packet generation |
+| Touchpoints | Super CRM (`shamrock-leads`) for leads, cases, and paperwork. Server-side alerts where a function posts them. SignNow is retired. |
 
 **Design for them:** Slack alerts with one-click links. Dashboard that auto-hydrates — zero re-entry.
 
@@ -65,11 +65,11 @@ Brendan reviews all code changes, sets priorities, and is the final decision-mak
 | Trait | Detail |
 |-------|--------|
 | Why they call | Inmates calling Shamrock directly, or jail staff with booking info |
-| Routing | **Whitelisted** in `twilio-voice-inbound.js` → ring office phones directly |
+| Routing | Whitelisted in `twilio-voice-inbound.js` → ring office phones. They do not start the AI. |
 | Pattern matching | Exact numbers (GTL, Securus, ICSolutions) + prefix match (`239-477-****` = Lee County Sheriff) |
 
-**Design for them:** They bypass Shannon entirely. Direct-to-office routing with sequential ring and fallback.
+**Design for them:** They do not start the voice agent. The office lines ring. If nobody answers, the webhook can still fall through to the AI path in `buildDialTwiML`.
 
 ---
 
-*See also: [IDENTITY.md](./IDENTITY.md) for Shannon's persona, [SOUL.md](./SOUL.md) for ethical guardrails.*
+*See also: [IDENTITY.md](./IDENTITY.md) for who answers the phone and chat, [SOUL.md](./SOUL.md) for ethical guardrails.*

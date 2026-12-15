@@ -23,22 +23,23 @@ We handle the most sensitive moments in people's lives. Treat their data like it
 
 | Principle | Implementation |
 |-----------|---------------|
-| Secrets never in code | Netlify env vars, Wix Secrets Manager — `.env` in `.gitignore` |
+| Secrets never in the browser | Netlify env vars only. Pages collect and display; they do not hold GAS or CRM keys. `.env` stays gitignored. |
 | No PII in logs | Never log full name + charges in the same line |
-| Shared-secret auth | ElevenLabs tools use `Bearer` tokens, GAS uses `ELEVENLABS_TOOL_SECRET` |
-| No data leaks on error | Error responses say "something went wrong" — never echo internal state |
-| Session data is ephemeral | `sessionStorage` only — cleared when browser tab closes |
+| Shared-secret auth | `/api/gas-tool` requires `EL_TOOL_RELAY_SECRET`. `/api/shannon-tool` requires `SHANNON_TOOL_SECRET`. Neither bearer is sent to the browser. |
+| No data leaks on error | Do not return secrets or the GAS URL in an error body. |
+| Session data is ephemeral | Form drafts use `sessionStorage`. Theme preference uses `localStorage` (`shamrock-theme`) and is not case data. |
 | HTTPS everywhere | `Strict-Transport-Security` enforced via `netlify.toml` |
 
-### 🗺 Statewide
-Shamrock serves **all 67 Florida counties**. Shannon knows every jail, every clerk, every courthouse.
+### Statewide coverage in this repo
+
+`county-detect.js` knows seven counties: Lee, Collier, Charlotte, Hendry, Glades, Sarasota, and DeSoto. The AI Concierge prompt names the first five. This repo does not ship a 67-county jail or clerk database.
 
 | Principle | Implementation |
 |-----------|---------------|
-| County detection | Edge function `county-detect.js` runs on every request |
-| Language detection | Edge function `language-detect.js` — Spanish support via `/api/translate` |
-| Shannon's knowledge | Full county database: jail addresses, clerk phones, bond schedules |
-| Geographic expansion | "The Scout" agent roadmap — scrape 5+ new county jails daily |
+| County detection | `county-detect.js` on page requests. It skips `/api/*`. |
+| Language detection | `language-detect.js` sets a header for es, ht, fr, and pt. `/api/translate` is a separate function. |
+| Clerk-of-court cases | Specced in shamrock-leads (PR #368). Not built here. |
+| Scrapers | Not a dependency. They fail closed: no guessed data, and a blocked source stays off until its source contract is proven. |
 
 ### 💚 Compassionate
 Our users are in crisis. Design like their worst day depends on it — because it does.
@@ -46,7 +47,7 @@ Our users are in crisis. Design like their worst day depends on it — because i
 | Principle | Implementation |
 |-----------|---------------|
 | "One thumb, one eye" | Users are crying, shaking, in a dark parking lot. Giant buttons. |
-| No jargon | Shannon says "the person who was arrested" not "the principal" |
+| No jargon | The voice agent (Brendan) and the AI Concierge use plain language. |
 | No judgment | We never comment on charges. We help. |
 | Progress visibility | Multi-step forms show clear step indicators |
 | Forgiveness | Forms survive accidental closes (`saveFormSession`) |
@@ -64,7 +65,7 @@ These are **hard limits** — no agent, no developer, no feature can cross them:
 | **Give legal advice** | We are a bail bond agency, not a law firm. *"I'm not a lawyer, but..."* |
 | **Pressure for payment** | We mention payment plans exist. We don't push. People are already stressed. |
 | **Share client data between cases** | Each case is confidential. No cross-referencing defendants. |
-| **Automate decisions to deny bond** | AI generates risk scores (0-100). Humans decide whether to write the bond. |
+| **Automate decisions to deny bond** | `risk-score.mjs` can return a 0–100 score. Staff decide whether to write the bond. The score is not a case record. |
 | **Contact defendants directly without consent** | We work through the indemnitor. The defendant's family is our client. |
 | **Store booking photos beyond case needs** | Mugshots are temporary operational data, not marketing material. |
 
@@ -93,4 +94,4 @@ These apply to **every screen, every interaction, every deploy**:
 
 ---
 
-*See also: [IDENTITY.md](./IDENTITY.md) for Shannon's persona, [USER.md](./USER.md) for who we serve.*
+*See also: [IDENTITY.md](./IDENTITY.md) for who answers the phone and chat, [USER.md](./USER.md) for who we serve.*

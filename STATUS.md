@@ -1,88 +1,85 @@
 # shamrock-telegram-app — STATUS
 
-> **Last verified:** 2026-12-10
-> **Repo:** `Shamrock2245/shamrock-telegram-app` · branch `main`  
-> **Hosting:** Netlify (static mini-apps + serverless functions; note `https://paperwork.shamrockbailbonds.biz/` is served directly by `shamrock-leads` `dashboard/routers/pin_portal.py`)  
-> **Role:** Telegram channel of **Shamrock’s Platform** (intake, document review, staff-reviewed paperwork handoff)  
-> **Prod checklist:** `shamrock-leads/docs/ECOSYSTEM_PROD_CHECKLIST.md` §E
+> **Last verified against this repo:** 2026-12-15  
+> **Repo:** `Shamrock2245/shamrock-telegram-app`  
+> **Hosting:** Netlify. Public site `https://shamrock-telegram.netlify.app`  
+> **Role:** Telegram clipboard plus thin Netlify relays. Not the Super CRM.
 
-*Note (2026-12-10):* Central GAS factory is live at **`@518` (`V518`)** on its stable `/exec` deployment, `https://paperwork.shamrockbailbonds.biz/` is hosted by `shamrock-leads` (`pin_portal.py` with `sl_portal_attribution` + BlueBubbles-only PIN OTP + unified staff alerts to `9365`/`7008`/`0178`), Shannon's `inmate-status`, `calculate-premium`, `notify-bondsman`, `schedule-callback`, `create-intake`, `request-id-photo`, `id-status`, and `post-call` tools route directly to `shamrock-leads` FastAPI (`/api/paperwork/shannon/*`), and `netlify/functions/elevenlabs-postcall.mjs` POSTs full JSON to CRM + GAS (eliminating GET URL truncation).
+`Shamrock2245/shamrock-leads` is the Super CRM and the system of record for leads, cases, and paperwork state.
 
----
+Telegram pages collect and display. They do not hold secrets, create DocuSeal packets, or decide bonds. Business rules for leads, cases, and paperwork live in shamrock-leads. Wix (in `shamrock-bail-portal-site`) is the same kind of clipboard, not a backend.
 
-## What this repo is
+Clerk-of-court case tracking is specced in shamrock-leads (PR #368). Do not build it in this repo.
 
-Three Telegram mini-app surfaces that feed intake and document-review data into the approved Shamrock workflow:
-
-| Mini-App | Path | User | Purpose |
-|----------|------|------|---------|
-| **Intake** | `/intake/` | Indemnitor (self-serve) | 5-step intake form → GAS IntakeQueue → MongoDB |
-| **Paperwork** | `/paperwork/` | Indemnitor, defendant, or co-indemnitor | PIN → ID → remaining fields → embed a staff-issued DocuSeal `/s/{slug}`. Never creates a packet. |
-| **Documents** | `/documents/` | Indemnitor / Defendant | Case lookup and document status; staff-reviewed DocuSeal handoff only |
-| **Send Paperwork** | `/api/send-paperwork` (Netlify fn) | Legacy callers | Retired; returns a non-sending Super CRM handoff |
-
-**Not** the student LMS (that is `shamrock-bail-school`).
-**Not** the Super CRM dashboard (that is `shamrock-leads`).
+This repo does not call scrapers. Scrapers fail closed (no guessed or invented data; a blocked source stays off until its source contract is proven) and are not a dependency here.
 
 ---
 
-## Code on `main` (implemented)
+## Pages
 
-| Area | Status |
-|------|--------|
-| 5-step Telegram intake form (personal, defendant, bond, employment, references) | ✅ |
-| GAS `telegram_intake_submit` → IntakeQueue sheet + MongoDB | ✅ |
-| Session persistence (localStorage) across intake steps | ✅ |
-| Document lookup by case number or phone | ✅ |
-| Document packet rendering with per-role status (indemnitor / defendant) | ✅ |
-| Embedded signing-link generation | ✅ Retired; Telegram never creates or opens signing sessions |
-| Supporting document upload via `telegram_mini_app_upload` | ✅ |
-| Shannon mid-call `send-paperwork` Netlify function | ✅ Retired direct route; returns HTTP 409 and sends no packet, email, or SMS |
-| Twilio SMS signing-link delivery in `send-paperwork` | ✅ Retired; outbound client contact remains staff-approved only |
-| **Surety handling** | ✅ Intake may collect `surety_id`, but only Super CRM can validate/assign it for a packet |
+| Surface | Path | Code-backed behavior |
+|---------|------|----------------------|
+| Intake | `/intake/` | CRM first via `/api/crm-intake`. On `crm_failed`, one GAS save through `/api/miniapp`. CRM payload does not set surety. The GAS fallback sends `surety_id` from the form, or `osi` when the form is empty. Only shamrock-leads may validate or assign surety for a packet. |
+| Paperwork | `/paperwork/` | `/api/paperwork` → shamrock-leads `/api/portal/*` (send-pin, verify-pin, session, id-ocr, selfie, remaining-fields). Embeds a staff-issued DocuSeal `/s/{slug}` on `sign.shamrockbailbonds.biz`. Never creates a packet. |
+| Documents | `/documents/` | Does not create or open a signing session. `telegram_document_lookup` returns 503 `document_lookup_unavailable` and does not call GAS. |
+| Status | `/status/` | `telegram_status_lookup` on the Telegram-verified phone only. Case-number lookup returns 403. |
+| Payment | `/payment/` | SwipeSimple link plus `telegram_payment_log` / `telegram_checkin_log` through `/api/miniapp`. |
+| Defendant | `/defendant/` | Status lookup, check-in, upload, and contact update through `/api/miniapp`. |
+| Updates | `/updates/` | `telegram_client_update`, including anonymous tips, through `/api/miniapp`. |
+| Send paperwork | `POST /api/send-paperwork` | HTTP 409 `DIRECT_PAPERWORK_RETIRED`. No packet, email, or SMS. |
+
+Form drafts use `sessionStorage` in `shared/brand.js`, not `localStorage`.
 
 ---
 
-## Live alignment release (2026-08-16)
+## Server routes that matter
 
-Commit `098fd1e` is on `main`. Public `POST /api/send-paperwork` returned HTTP `409` with `DIRECT_PAPERWORK_RETIRED`, confirming that the Netlify production endpoint no longer forwards data, creates a packet, sends a signing link, or sends SMS/email. The shared factory, school, leads, DocuSeal, paperwork, and Postiz public surfaces returned `200` during the same verification pass.
+| Route | Status in code |
+|-------|----------------|
+| `POST /api/crm-intake` | Verifies Telegram `initData`, submits to shamrock-leads `/api/intake/submit`. Does not call GAS. Missing CRM key fails the submit. |
+| `POST /api/miniapp` | The only mini-app path to GAS. Key stays server-side. Missing `GAS_WEB_APP_URL` or `GAS_API_KEY` → 503, nothing forwarded. Blobs errors on this route fail closed. |
+| `POST /api/paperwork` | Proxy to shamrock-leads portal routes. Default base `https://leads.shamrockbailbonds.biz` (`LEADS_API_URL` or `CRM_API_URL`). |
+| `POST /api/elevenlabs-postcall` | JSON to shamrock-leads `/api/paperwork/shannon/post-call` and to GAS. |
+| `POST /api/gas-tool` | GAS relay for an allowlist that still includes a tool named `send_paperwork`. This is not the retired `/api/send-paperwork` route. Fail closed until `EL_TOOL_RELAY_SECRET` is set. |
+| `POST /api/shannon-tool` | GAS relay for `send_sms`, `schedule_callback`, `check_caller_history` only. Fail closed until `SHANNON_TOOL_SECRET` is set. |
+| `POST /api/status` | HTTP 410. Use `/api/miniapp`. |
+| `POST /api/notify-bondsman` | shamrock-leads intake, then still forwards the callback to GAS. |
+| Voice init | `elevenlabs-init.js` reads memory from shamrock-leads `/api/agent-brain/memory/lookup`. It does not call GAS. Greeting is Brendan's, from `netlify/lib/brendan-assistant-greeting.js`. |
 
-> This release does **not** prove a packet template, recipient, payment, or client contact. Direct tool removal in the ElevenLabs UI and the staff-gated Super CRM DocuSeal smoke remain open.
+Inbound voice (`twilio-voice-inbound.js`) registers Brendan when `ELEVENLABS_AGENT_ID` is empty or is the retired Eric id. Another configured id is used as-is. This file does not swap the agent to Sofia. `elevenlabs-init.js` skips Brendan's greeting when the session is already Sofia (`agent_9601kjzhjr9sfrct4c40c0eat5rz`) or `lang=es`.
 
-## Ops still required (not proven by git alone)
+`compliance-digest.mjs` has no schedule and returns 410 unless `COMPLIANCE_DIGEST_ENABLED` is exactly `true`.
 
-| Item | Notes |
-|------|-------|
-| Netlify deploy | ✅ 2026-08-11 — SEND_PAPERWORK_SECRET, ELEVENLABS_*, TWILIO_*, GAS_WEB_APP_URL set (production All) |
-| GAS endpoint URL | ✅ One approved stable factory URL is defined in `shared/brand.js`; Netlify/edge runtime uses `GAS_WEB_APP_URL` and fails closed when absent. Human confirmation of the configured value remains required. |
-| Palmetto DocuSeal template ID | ☐ Verify against the active DocuSeal templates account from Super CRM. |
-| ElevenLabs tool definition | ☐ Update/retire the direct paperwork tool in ElevenLabs UI; it must not promise or send signing links. |
+The function and env-var list is in `README.md` and `.agent/TOOLS.md`.
+
+---
+
+## What this repo does not pin
+
+- No GAS deployment number. `@517` and `@518` are not in this code. Set `GAS_WEB_APP_URL` in Netlify. Do not hardcode an `/exec` URL in the client.
+- No `backend-gas/` tree. Those sources are not in this repository.
+- Production env values are not in git. This file does not claim which Netlify keys are populated.
 
 ---
 
 ## Related repos
 
-| Repo | Role |
-|------|------|
-| `shamrock-bail-portal-site` | GAS backend that receives all Telegram mini-app actions |
-| `shamrock-leads` | MongoDB intake_queue; Super CRM that processes queued intakes |
-| `shamrock-node-red` | Receives approved automation events; does not generate or deliver signing links |
+| Repo | Role for this app |
+|------|-------------------|
+| `shamrock-leads` | System of record for leads, cases, and paperwork state. Clerk-of-court tracking: PR #368. |
+| `shamrock-bail-portal-site` | Wix clipboard. GAS sources live there. This app does not vendor them. |
+| `swfl-arrest-scrapers` | Not called here. Fail closed. |
+| `shamrock-node-red` | Not called here. |
 
 ---
 
-## Data flow summary
+## Data flow
 
 ```
-Telegram Mini-App (Netlify)
-    │  intake and read-only case/document review
-    ▼
-GAS (shamrock-bail-portal-site/backend-gas/)
-    │  Telegram_IntakeQueue.js → IntakeQueue sheet + Wix sync
-    ▼
-Super CRM
-    │  validated Match → BondCase → explicit surety → assigned POA → staff approval
-    ▼
-DocuSeal (verified OSI or Palmetto template)
-    ▼
-Signature → Payment → Active Bond
+Telegram page
+    collect / display only
+        │
+        ├─ /api/crm-intake  → shamrock-leads   (intake system of record)
+        ├─ /api/paperwork   → shamrock-leads portal → staff-issued DocuSeal
+        └─ /api/miniapp     → GAS               (downstream copy of allowlisted actions)
 ```
