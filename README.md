@@ -1,189 +1,158 @@
-# 🍀 Shamrock Bail Bonds — Telegram Mini Apps
+# Shamrock Bail Bonds — Telegram Mini Apps
 
-> **Mobile-first bail bond client experience — right inside Telegram.**
+Mobile-first Telegram Mini Apps for Shamrock Bail Bonds, hosted on Netlify.
 
-[![Netlify Status](https://api.netlify.com/api/v1/badges/shamrock-telegram/deploy-status)](https://shamrock-telegram.netlify.app)
-[![Status](https://img.shields.io/badge/Status-🟢_Production-brightgreen)]()
-
-**Live URL**: [shamrock-telegram.netlify.app](https://shamrock-telegram.netlify.app)  
-**Bot**: [@ShamrockBail_bot](https://t.me/ShamrockBail_bot)  
-**Last Updated**: December 10, 2026
+**Live URL:** [shamrock-telegram.netlify.app](https://shamrock-telegram.netlify.app)  
+**Bot:** [@ShamrockBail_bot](https://t.me/ShamrockBail_bot)  
+**Last verified against this repo:** 2026-12-15
 
 ---
 
-## What This Is
+## What this repo is
 
-Eight production **Telegram Mini Apps** for the Shamrock Bail Bonds bot, plus **18 Netlify serverless functions** and **3 edge functions** for AI, compliance, and voice integration. These are PWA-optimized web apps that run inside the Telegram chat window — zero app install required.
+Eight Telegram Mini App pages, 22 Netlify functions, and 7 edge functions. The pages **collect and display** data. They do not decide cases, create signing packets, or hold secrets.
 
----
+`Shamrock2245/shamrock-leads` is the Super CRM and the system of record for leads, cases, and paperwork state. Clerk-of-court case tracking is specced there (PR #368), not in this repo.
 
-## 📱 Mini Apps
-
-| App | Path | Status | Description |
-|-----|------|--------|-------------|
-| 🏠 **Hub** | `/` | ✅ Live | Central navigation — premium dark glassmorphism UI |
-| 📋 **Intake** | `/intake/` | ✅ Live | 5-step bail intake form (defendant + indemnitor info, document uploads, GPS) |
-| 👤 **Defendant** | `/defendant/` | ✅ Live | Defendant self-service portal (appearance calendar, check-in, court dates) |
-| ✍️ **Paperwork** | `/paperwork/` | ✅ Live | PIN unlock, ID scan, remaining fields, then embed staff-issued DocuSeal for indemnitor, defendant, or co-indemnitor. Never creates a packet. |
-| 📄 **Documents** | `/documents/` | ✅ Live | View case documents and see DocuSeal staff-review status; Telegram never creates signing links |
-| 💳 **Payment** | `/payment/` | ✅ Live | Make payments, check-ins with selfie + GPS logging |
-| 📊 **Status** | `/status/` | ✅ Live | Case status lookup (court dates, payments, charges from real GAS data) |
-| 📝 **Updates** | `/updates/` | ✅ Live | Update contact info, address, request payment extensions, anonymous tips |
-
-### Direct Links
-- Hub: https://shamrock-telegram.netlify.app
-- Intake: https://shamrock-telegram.netlify.app/intake/
-- Defendant: https://shamrock-telegram.netlify.app/defendant/
-- Documents: https://shamrock-telegram.netlify.app/documents/
-- Paperwork: https://shamrock-telegram.netlify.app/paperwork/
-- Payment: https://shamrock-telegram.netlify.app/payment/
-- Status: https://shamrock-telegram.netlify.app/status/
-- Updates: https://shamrock-telegram.netlify.app/updates/
+This repo's functions are server-side relays. Pages call those routes. They never call the Google Apps Script URL, and they never see `GAS_API_KEY` or the CRM key.
 
 ---
 
-## 🏗 Architecture
+## Mini Apps
+
+| App | Path | What it actually does |
+|-----|------|------------------------|
+| Hub | `/` | Navigation |
+| Intake | `/intake/` | 5-step form. Posts to `/api/crm-intake` (shamrock-leads `/api/intake/submit`). If that fails, the page saves once through `/api/miniapp`. |
+| Defendant | `/defendant/` | Check-in, contact update, and status lookup through `/api/miniapp` |
+| Paperwork | `/paperwork/` | PIN, ID, remaining fields, then embed a DocuSeal link **staff already issued**. Calls `/api/paperwork`. Never creates a packet. |
+| Documents | `/documents/` | Packet layout only. Live lookup is refused: `/api/miniapp` returns `document_lookup_unavailable` and does not call GAS. The page does not create a signing link. |
+| Payment | `/payment/` | Opens the SwipeSimple link and logs payment or check-in through `/api/miniapp` |
+| Status | `/status/` | Case lookup by the caller's Telegram-verified phone (`telegram_status_lookup`). Case-number lookup is refused. |
+| Updates | `/updates/` | Contact updates and anonymous tips through `/api/miniapp` |
+
+Direct links: `/`, `/intake/`, `/defendant/`, `/documents/`, `/paperwork/`, `/payment/`, `/status/`, `/updates/` on the live host above.
+
+---
+
+## How data moves
+
+```
+Telegram page (no secrets, no case decisions)
+    │
+    ├─ intake ──► /api/crm-intake ──► shamrock-leads /api/intake/submit
+    │                 └─ on CRM failure, once: /api/miniapp ──► GAS
+    ├─ paperwork ──► /api/paperwork ──► shamrock-leads /api/portal/*
+    │                 (staff-issued DocuSeal only; this app does not create the packet)
+    └─ status, payment, check-in, updates, defendant
+                  └──► /api/miniapp ──► GAS (verified Telegram initData; lookups use the Telegram-verified phone)
+```
+
+`/api/send-paperwork` returns HTTP 409 `DIRECT_PAPERWORK_RETIRED`. It does not forward data, create a packet, or send SMS or email.
+
+`/api/status` returns HTTP 410 and points callers at `/api/miniapp`.
+
+GAS is a downstream path for those mini-app actions and for some voice-tool relays. It is not the system of record. The `/exec` URL is the Netlify env var `GAS_WEB_APP_URL` (legacy alias `GAS_ENDPOINT`). This repo does not pin a GAS deployment id, and the browser has no GAS URL fallback. If the URL or `GAS_API_KEY` is missing, `/api/miniapp` returns 503 and forwards nothing.
+
+DocuSeal is the signing host. Packets are staff-issued in shamrock-leads. SignNow is retired.
+
+---
+
+## Repo layout
 
 ```
 shamrock-telegram-app/
-├── index.html              # Hub / landing page
-├── shared/
-│   ├── theme.css           # Design tokens & CSS variables (dark/light themes)
-│   └── brand.js            # Telegram SDK init, theme management, utilities
-├── intake/                 # 5-step intake form → GAS doPost
-├── defendant/              # Defendant self-service portal
-├── documents/              # Document viewer + staff-reviewed DocuSeal handoff
-├── paperwork/              # PIN / ID / remaining-fields popup → Super CRM → DocuSeal
-├── payment/                # Payment & check-in flow
-├── status/                 # Case dashboard with court dates
-├── updates/                # Contact info updates + anonymous tips
-├── netlify/
-│   ├── edge-functions/     # 3 edge functions
-│   └── functions/          # 17 serverless functions
-├── manifest.json           # PWA manifest
-├── sw.js                   # Service worker (offline support)
-└── netlify.toml            # Hosting config, CORS, SPA redirects
+├── index.html                 # Hub
+├── intake/ defendant/ documents/ paperwork/ payment/ status/ updates/
+├── shared/brand.js            # Telegram helpers. gasPost() always calls /api/miniapp
+├── shared/theme.css
+├── netlify/functions/         # 22 functions + shared/
+├── netlify/edge-functions/    # 7 edge functions
+├── netlify.toml               # headers, redirects, edge routes
+└── netlify/lib/brendan-assistant-greeting.js
 ```
 
-Each Mini App follows the same pattern:
-```
-{app}/
-├── index.html   # Layout + structure
-├── app.js       # Logic → fetch() to GAS doPost
-└── styles.css   # App-specific styles (imports shared/theme.css)
-```
+`shared/brand.js` keeps form drafts in `sessionStorage` (`saveFormSession`). There is no `SHAMROCK_GAS_ENDPOINT` in the client.
 
 ---
 
-## 🔗 Backend Integration (GAS `doPost`)
+## Netlify functions
 
-All Mini Apps communicate with the Google Apps Script backend via `fetch()` to the GAS web app endpoint. Security is handled via Telegram `initData` validation.
+Routes come from `config.path` or from `netlify.toml`. Shared code is `netlify/functions/shared/` (`ai-client.mjs`, `crm-intake.mjs`, `rate-limiter.mjs`, `telegram-init-data.mjs`).
 
-| Action | GAS Handler | Sheet/Store | Slack Alert |
-|--------|-------------|-------------|-------------|
-| `telegram_mini_app_intake` | `saveTelegramIntakeToQueue()` | IntakeQueue | ✅ `#intake` |
-| `telegram_mini_app_upload` | Drive folder upload | Google Drive | — |
-| `telegram_status_lookup` | Search IntakeQueue by phone | CaseStatusLookups | — |
-| `telegram_payment_log` | Log payment initiation | PaymentLog | ✅ `#payments` |
-| `telegram_payment_lookup` | Search IntakeQueue + PaymentLog | — (read-only) | — |
-| `telegram_checkin_log` | Log check-in + GPS + selfie | CheckInLog + MongoDB | ✅ `#check-ins` |
-| `telegram_client_update` | Log update/tip | ClientUpdates + MongoDB | ✅ `#updates` |
+| Function | Route | Role |
+|----------|-------|------|
+| `crm-intake.mjs` | `POST /api/crm-intake` | Verify Telegram `initData`, then submit to shamrock-leads. CRM failure returns `crm_failed` and does not call GAS. 20 requests / 10 min per Telegram user. |
+| `miniapp-gas.mjs` | `POST /api/miniapp` | Verify `initData`, then forward an allowlisted action to GAS with the API key server-side. Lookups: 10 / 10 min. Writes: 30 / 10 min. Rate-limit store errors fail closed (503). |
+| `paperwork-proxy.mjs` | `POST /api/paperwork` | Proxy PIN, ID, selfie, and remaining-fields to shamrock-leads `/api/portal/*`. Does not create a packet. |
+| `send-paperwork.mjs` | `POST /api/send-paperwork` | Retired. HTTP 409 `DIRECT_PAPERWORK_RETIRED`. |
+| `status-proxy.mjs` | `POST /api/status` | Retired. HTTP 410. Use `/api/miniapp`. |
+| `ai-concierge.mjs` | `POST /api/chat` | AI Concierge chat, `gpt-4o-mini`, streamed. 10/min. |
+| `charge-analyzer.mjs` | `POST /api/charges` | Charge explanation. Default rate limit 20/min. |
+| `document-explainer.mjs` | `POST /api/explain` | Plain-language document explanation. 20/min. |
+| `intake-summarizer.mjs` | `POST /api/summarize` | Intake summary. 20/min. |
+| `translate.mjs` | `POST /api/translate` | Translation. 20/min. |
+| `smart-notify.mjs` | `POST /api/notify` | Notification copy. 20/min. |
+| `risk-score.mjs` | `POST /api/risk-score` | Flight-risk JSON via Grok. A score is not a decision to write or deny a bond. 20/min. |
+| `notify-bondsman.mjs` | `POST /api/notify-bondsman` | Opens a shamrock-leads intake, then still forwards the callback to GAS. |
+| `elevenlabs-postcall.mjs` | `POST /api/elevenlabs-postcall` | Posts the call JSON to shamrock-leads `/api/paperwork/shannon/post-call` and to GAS. |
+| `gas-tool.mjs` | `POST /api/gas-tool` | ElevenLabs → GAS relay. Fail closed (503) until `EL_TOOL_RELAY_SECRET` is set. Allowlist is in the file. |
+| `shannon-tool.mjs` | `POST /api/shannon-tool` | Relay for `send_sms`, `schedule_callback`, `check_caller_history` only. Fail closed until `SHANNON_TOOL_SECRET` is set. |
+| `checkin-geo-alert.mjs` | `POST /api/checkin-geo-alert` | Check-in geo alert. |
+| `court-reminder.mjs` | scheduled `@hourly` | Court-date reminder pass through GAS. |
+| `daily-briefing.mjs` | scheduled `0 12 * * *` | Ops briefing through GAS. |
+| `engagement-watchdog.mjs` | scheduled `0 */2 * * *` | Unconfirmed court dates. |
+| `sentiment-watchdog.mjs` | scheduled `0 */4 * * *` | Message sentiment flags. |
+| `compliance-digest.mjs` | `/api/compliance-digest` | Unscheduled. Returns 410 unless `COMPLIANCE_DIGEST_ENABLED` is the string `true`. |
 
----
+`/api/miniapp` write actions: `telegram_mini_app_intake`, `telegram_mini_app_upload`, `telegram_payment_log`, `telegram_checkin_log`, `telegram_client_update`.
 
-## ⚡ Netlify Serverless Functions (18)
-
-| Function | Purpose |
-|----------|---------|
-| `ai-concierge.mjs` | AI chat assistant (GPT-4o via GAS) |
-| `charge-analyzer.mjs` | Criminal charge analysis + bail estimates |
-| `checkin-geo-alert.mjs` | Geo-fenced check-in validation |
-| `compliance-digest.mjs` | Automated compliance reports → Slack |
-| `court-reminder.mjs` | Court date reminders (48h lookahead) |
-| `daily-briefing.mjs` | Daily ops stats + forfeiture report → Slack |
-| `document-explainer.mjs` | AI document explanation for clients |
-| `elevenlabs-postcall.mjs` | Post-call transcript processing |
-| `engagement-watchdog.mjs` | Escalate unacknowledged court reminders |
-| `intake-summarizer.mjs` | Summarize intake submissions |
-| `notify-bondsman.mjs` | Priority notifications to bondsmen |
-| `paperwork-proxy.mjs` | PIN / ID / remaining-fields proxy to Super CRM. Does not create packets. |
-| `risk-score.mjs` | Real-time risk scoring |
-| `send-paperwork.mjs` | Retired direct paperwork endpoint; returns a non-sending Super CRM handoff |
-| `sentiment-watchdog.mjs` | Client sentiment analysis → flag stress |
-| `smart-notify.mjs` | Intelligent notification routing |
-| `status-proxy.mjs` | Cached status lookups via GAS |
-| `translate.mjs` | Multi-language translation |
+`/api/miniapp` lookups (Telegram-verified phone only): `telegram_payment_lookup`, `telegram_status_lookup`. `telegram_document_lookup` returns 503 and does not call GAS. A case number is refused.
 
 ---
 
-## 🌐 Netlify Edge Functions (3)
+## Edge functions
 
-| Function | Purpose |
-|----------|---------|
-| `elevenlabs-init.js` | Shannon voice AI session init (avoids GAS 302 redirect, near-zero cold start) |
-| `county-detect.js` | Client IP → county geolocation for office routing |
-| `twilio-voice-inbound.js` | Inbound voice call routing to Shannon or human |
-
----
-
-## 🎨 Design System
-
-All Mini Apps share a unified design system via `shared/theme.css` and `shared/brand.js`:
-
-- **Dark mode by default** with Telegram theme auto-detection
-- **Glassmorphism** (`backdrop-filter: blur()`, translucent surfaces)
-- **Premium animations** — smooth transitions, loading spinners (never "Loading..." text)
-- **Mobile-first** — thumb-friendly buttons (>44px touch targets), ≥16px inputs (no iOS zoom)
-- **Shamrock green** accent palette with dark backgrounds
-- **PWA-ready** — service worker, offline page, manifest.json
+| Function | Path | Role |
+|----------|------|------|
+| `elevenlabs-init.js` | `/api/elevenlabs-init` | Conversation start. Memory lookup is shamrock-leads `/api/agent-brain/memory/lookup`. Greeting comes from `brendan-assistant-greeting.js`. Does not call GAS. |
+| `twilio-voice-inbound.js` | `/api/twilio-voice` | Inbound voice. Default agent is Brendan. Eric's id is retired and is never selected. This file does not swap the call to Sofia. Whitelisted callers ring the office first. |
+| `twilio-voice-fallback.js` | `/api/twilio-voice-fallback` | Office ring if the primary voice webhook is down. |
+| `twilio-transfer-office.js` | `/api/twilio-transfer-office` | Live transfer to the office. |
+| `county-detect.js` | `/*` | County header for Lee, Collier, Charlotte, Hendry, Glades, Sarasota, and DeSoto. Skips `/api/*`. |
+| `language-detect.js` | `/*` | `Accept-Language` header for es, ht, fr, pt. |
+| `gas-proxy.js` | `/api/gas-proxy` | Server-side Wix → GAS proxy. Requires `GAS_WEB_APP_URL`. The browser does not use this. |
 
 ---
 
-## 🚀 Deployment
+## Voice and chat
 
-- **Hosting**: Netlify — auto-deploys from `main` branch on push
-- **Headers**: Permissive framing (`X-Frame-Options: ALLOWALL`) for Telegram WebViews
-- **Caching**: Static assets cached 1 hour
-- **Routing**: SPA-style redirects for all 8 Mini App paths via `netlify.toml`
-- **Edge**: 3 edge functions deployed globally (Deno runtime)
+Inbound calls use `resolveInboundAgentId` in `twilio-voice-inbound.js`. That function returns Brendan (`agent_2001kjth4na5ftqvdf1pp3gfb1cb`) when `ELEVENLABS_AGENT_ID` is empty or is the retired Eric id (`agent_5601kjwvbc4pf92snj0yr44fbpvd`). Any other configured id is used as-is. Sofia (`agent_9601kjzhjr9sfrct4c40c0eat5rz`) is recognized by `elevenlabs-init.js` so a Spanish session does not get Brendan's greeting override. This repo does not switch the Twilio register-call agent id to Sofia.
 
-### Environment Variables (Netlify Dashboard)
-```
-GAS_WEBHOOK_URL       # Google Apps Script web app URL
-ELEVENLABS_API_KEY    # For Shannon voice init
-ELEVENLABS_AGENT_ID   # Shannon agent ID
-TWILIO_ACCOUNT_SID    # Voice routing
-TWILIO_AUTH_TOKEN      # Voice routing
-OPENAI_API_KEY        # AI functions
-SLACK_WEBHOOK_URL     # Alert delivery
-```
+The web chat persona is the AI Concierge in `ai-concierge.mjs` (`gpt-4o-mini`), not the voice greeting.
 
 ---
 
-## 📦 GAS Backend Files
+## Deployment
 
-These files in `shamrock-bail-portal-site/backend-gas/` power the Mini Apps:
+- Netlify publishes `.` from `main`. Build command: `npm install` (Node 22, see `.nvmrc`).
+- Tests: `npm test` (`node --test tests/*.mjs`).
+- Static JS/CSS cache: 1 hour (`netlify.toml`). Images: 1 year.
+- Do not put secrets in the client. Env var **names** used by this repo:
 
-| File | Lines | Purpose |
-|------|-------|---------|
-| `Telegram_API.js` | 576 | `TelegramBotAPI` class — send messages, photos, keyboards |
-| `Telegram_Webhook.js` | 853 | Inbound message routing, command handling |
-| `Telegram_IntakeFlow.js` | 1,258 | Conversational intake state machine (30+ steps) |
-| `Telegram_IntakeQueue.js` | 645 | Save intakes to Dashboard queue, admin email alerts |
-| `Telegram_Notifications.js` | 775 | All outbound notifications (court, payment, signing, etc.) |
-| `Telegram_Auth.js` | 357 | OTP authentication for portal login via Telegram |
+`GAS_WEB_APP_URL`, `GAS_ENDPOINT` (legacy alias), `GAS_API_KEY`, `LEADS_INTERNAL_TOKEN`, `SHANNON_LEADS_URL`, `LEADS_API_URL`, `CRM_API_URL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `GROK_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `ELEVENLABS_TOOL_SECRET`, `EL_TOOL_RELAY_SECRET`, `SHANNON_TOOL_SECRET`, `SEND_PAPERWORK_SECRET`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VOICE_WEBHOOK_URL`, `SHANNON_LIVE`, `TELEGRAM_BOT_TOKEN`, `COMPLIANCE_DIGEST_ENABLED`.
+
+There is no `GAS_WEBHOOK_URL` and no `SLACK_WEBHOOK_URL` in this repo. Staff alerts that exist are sent server-side (GAS `post_slack_message`), not from the browser.
 
 ---
 
-## 🔗 Related Repos
+## Related repos
 
-| Repo | Purpose |
-|------|---------|
-| [shamrock-bail-portal-site](https://github.com/Shamrock2245/shamrock-bail-portal-site) | Wix website + GAS backend |
-| [shamrock-node-red](https://github.com/Shamrock2245/shamrock-node-red) | Node-RED automation engine |
-| [swfl-arrest-scrapers](https://github.com/Shamrock2245/swfl-arrest-scrapers) | 19-county scraper fleet |
-| **shamrock-telegram-app** (this repo) | Telegram Mini-Apps (Netlify) |
+| Repo | Relation to this app |
+|------|----------------------|
+| [shamrock-leads](https://github.com/Shamrock2245/shamrock-leads) | Super CRM. System of record for leads, cases, and paperwork state. Clerk-of-court case tracking is specced there (PR #368). |
+| [shamrock-bail-portal-site](https://github.com/Shamrock2245/shamrock-bail-portal-site) | Wix site. Wix only collects and displays; it is not the system of record. GAS sources live there, not in this repo. |
+| [swfl-arrest-scrapers](https://github.com/Shamrock2245/swfl-arrest-scrapers) | Not a dependency of this app. Scrapers fail closed: no guessed data, and a blocked source stays off until its source contract is proven. |
+| [shamrock-node-red](https://github.com/Shamrock2245/shamrock-node-red) | Not called by this repo. |
 
----
-
-*Maintained by Shamrock Engineering & AI Agents · March 2026*
+This repo does not contain `backend-gas/`. Do not guess GAS file sizes or a clasp deployment number from here.

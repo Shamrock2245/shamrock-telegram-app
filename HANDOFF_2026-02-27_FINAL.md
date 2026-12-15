@@ -1,4 +1,7 @@
 # Shamrock Bail Bonds — Production Handoff
+
+> **Historical snapshot (2026-02-27).** Not current behavior. SignNow and direct signing links mentioned below are retired. Current state: `STATUS.md`. System of record: `shamrock-leads`.
+
 **Date:** 2026-02-27
 **Session:** Manus (post-Antigravity audit)
 **Repos:** `shamrock-telegram-app` · `shamrock-bail-portal-site`

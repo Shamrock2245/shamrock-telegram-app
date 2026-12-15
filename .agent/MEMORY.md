@@ -1,101 +1,95 @@
-# 🧠 MEMORY — The Status Quo
+# MEMORY — Rules that match the code
 
-> **These are the rules. They exist because we learned them the hard way.  
-> Do NOT deviate unless Brendan explicitly says otherwise.**
-
----
-
-## 🏢 Company Identity — NEVER GUESS THESE
-
-> [!CAUTION]
-> **Do NOT fabricate, hallucinate, or guess company details.** If unsure, check `portal-config.js` in the portal site repo. These values are sacred.
-
-| Field | Canonical Value |
-|-------|----------------|
-| **Company Name** | Shamrock Bail Bonds |
-| **Street Address** | 1528 Broadway |
-| **City, State, ZIP** | Fort Myers, FL 33901 |
-| **Full Address** | 1528 Broadway, Fort Myers, FL 33901 |
-| **Main Phone** | (239) 332-2245 |
-| **Spanish Line** | (727) 295-2245 |
-| **Text / SMS Line** | (239) 955-0178 |
-| **Email** | admin@shamrockbailbonds.biz |
-| **Source of Truth** | `src/public/portal-config.js` in `shamrock-bail-portal-site` |
+Do not drift from these unless the code has changed and this file is updated in the same change.
 
 ---
 
-## 🚫 Never
+## Company contact
+
+Do not invent company details.
+
+| Field | Where this repo defines it |
+|-------|----------------------------|
+| Company | Shamrock Bail Bonds |
+| Office phone in the client | `SHAMROCK_PHONE` in `shared/brand.js`: `(239) 332-2245` |
+| Inbound voice line | `SHANNON_LINE` in `shared/office-ring-targets.js`: `(727) 295-2245`. Office ring must not dial this number. |
+| Address, other lines | Not defined as constants in this repo. Do not guess them. |
+
+---
+
+## Never
 
 | Rule | Why |
 |------|-----|
-| **MongoDB Atlas (`ShamrockBailDB`) is the operational CRM source of truth** | `shamrock-leads` Super CRM (`intake_queue` / `active_bonds`) owns case state; Google Sheets/GAS is the downstream operational ledger & mirror. |
-| **Never use `mode: 'no-cors'`** | It returns opaque responses (fake 200s). We burned a week on this. Use `gasPost()`. |
-| **Never hardcode API keys in frontend code** | Keys go in Netlify env vars or Wix Secrets Manager. Period. |
-| **Never commit `.env` files** | `.env` is in `.gitignore`. Always. |
-| **Never use `fetch()` directly to GAS** | Use `gasPost()` from `shared/brand.js`. It handles `text/plain` content type to avoid CORS preflight. |
-| **Never load `app.js` before `brand.js`** | `brand.js` defines shared helpers (`gasPost`, `formatPhone`, `tg`). Loading order matters. |
-| **Never use `'Loading...'` as a loading state** | Use skeleton shimmer animations (defined in `shared/theme.css`). |
-| **Never log PII in production** | No full names + charges in the same log line. No SSNs. No booking photos. |
+| Treat this repo, GAS, or Google Sheets as the system of record | `shamrock-leads` is the Super CRM for leads, cases, and paperwork state. |
+| Put secrets or the GAS `/exec` URL in page JS | Pages call `/api/miniapp`, `/api/crm-intake`, or `/api/paperwork`. Keys stay in Netlify env. |
+| Call GAS with `mode: 'no-cors'` | Opaque responses. Use `gasPost()` / `miniappPost()`, which hit `/api/miniapp`. |
+| Hardcode a GAS deployment number | `@517` / `@518` are not in this code. Server uses `GAS_WEB_APP_URL` only. Missing URL fails closed. |
+| Create a DocuSeal packet, signing link, or client SMS from a mini app or from `/api/send-paperwork` | That route returns 409 `DIRECT_PAPERWORK_RETIRED`. Packets are staff-issued in shamrock-leads. SignNow is retired. |
+| Use the Eric agent id for inbound calls | `twilio-voice-inbound.js` treats it as retired and answers as Brendan. |
+| Log a full name together with charges, SSNs, or booking photos | Production logs stay coarse. |
+| Show the text `Loading...` as the loading state | Skeleton shimmer in `shared/theme.css`. |
+| Invent scraper hits or clerk-of-court rows here | This app does not scrape. Scrapers fail closed. Clerk tracking is shamrock-leads PR #368. |
+| Commit `.env` files | `.env` is gitignored. |
 
 ---
 
-## ✅ Always
+## Always
 
 | Rule | Detail |
 |------|--------|
-| **Always use `gasPost(endpoint, payload)`** | Defined in `shared/brand.js`. Uses `Content-Type: text/plain` + `redirect: 'follow'`. Returns parsed JSON. |
-| **Always debounce phone inputs** | `debounce(150ms)` on all phone `<input>` fields. Defined in `brand.js`. |
-| **Always use ≥44px tap targets** | Mobile-first. 90% of users are on phones in crisis. |
-| **Always persist form state** | Use `saveFormSession()` / `loadFormSession()` from `brand.js`. Users accidentally close apps. |
-| **Always use edge functions for latency-critical paths** | Voice init, call routing, county/language detection — all edge. <50ms cold start. |
-| **Always validate `tg.initData` for Telegram requests** | Security at the SDK level. Don't trust raw tokens. |
-| **Always follow DocuSeal staff-gated issuance** | **DocuSeal** (https://sign.shamrockbailbonds.biz) is the sole active signing provider, strictly staff-issued inside Super CRM (`shamrock-leads`). **SignNow is retired**; Telegram mini-apps never create signing links directly. |
-| **Always send Slack alerts on client-facing actions** | New intakes, payments, check-ins, tips — staff must see them immediately. |
+| Clipboard | Telegram (and Wix) collect and display. Case, lead, and paperwork decisions stay in shamrock-leads. |
+| `gasPost(endpoint, payload)` | Still the client helper. The endpoint argument is ignored. It POSTs JSON to `/api/miniapp` with `initData`. |
+| Lookups | `miniappLookup`. The server keeps only the Telegram-verified phone. |
+| Intake | `/api/crm-intake` first. GAS only after `crm_failed`, once, through `/api/miniapp`. |
+| Paperwork | `/api/paperwork` only. Embed a staff-issued DocuSeal link. Never create one. |
+| Form drafts | `saveFormSession` / `loadFormSession` (`sessionStorage`). |
+| Tap targets | At least 44px. |
+| Phone debounce | `debounce()` in `brand.js` defaults to 300ms. |
+| `brand.js` before `app.js` | Pages depend on `gasPost`, `miniappPost`, `formatPhone`, `tg`. |
+| Fail closed | Missing GAS URL, GAS key, `EL_TOOL_RELAY_SECRET`, or `SHANNON_TOOL_SECRET` means no forward. `/api/miniapp` rate-limit store errors return 503. Do not fill missing case data with a guess. |
+| DocuSeal | The DocuSeal signing host. Packets are staff-issued in shamrock-leads. |
 
 ---
 
-## 🏗 Architecture Rules
+## Architecture
 
-1. **Super CRM (`shamrock-leads`) + GAS (`@517`) form the backend.** Super CRM owns Match → BondCase → Surety → POA → DocuSeal; GAS (`backend-gas/`, live `@517`) handles operational intake sync, Telegram/Slack alerts, and Sheets ledger mirrors.
-2. **Netlify is middleware.** Functions are thin proxies. They format requests, enforce rate limits, and pass through to GAS/CRM or AI APIs (`/api/send-paperwork` is retired and returns HTTP 409).
-3. **Edge functions for the hot path.** Voice calls, ElevenLabs init, county detection, language detection — anything where latency = dropped calls.
-4. **Wix is the clipboard.** The Wix portal collects data and routes cleanly to `paperwork.shamrockbailbonds.biz` / CRM. It never issues DocuSeal packets.
-5. **The pipeline is sacred.** `Collect → Normalize → Store → Trigger → AI Process → Staff-Gated DocuSeal` — every feature follows this flow.
+1. **shamrock-leads** owns leads, cases, and paperwork state (Match → BondCase → surety → POA → staff approval → DocuSeal).
+2. **Netlify functions** in this repo format, authenticate, rate-limit, and proxy. They are not the CRM.
+3. **GAS** is a downstream copy for allowlisted mini-app actions and for the tool relays that still target it. Sheet names are not defined in this repo.
+4. **Edge** is for voice init, call routing, county header, and language header.
+5. **Wix** collects and displays, then calls server routes (`/api/gas-proxy` is server-side). It does not issue DocuSeal packets.
 
----
-
-## 🔧 Technical Specifics
-
-| Topic | Canonical Value |
-|-------|----------------|
-| GAS endpoint (env) | `GAS_WEB_APP_URL` (Netlify env var) |
-| GAS endpoint (fallback) | Hardcoded in `shared/brand.js` and `shared/ai-client.mjs` |
-| GAS POST content type | `text/plain` (avoids CORS preflight) |
-| Shamrock phone | `(239) 332-2245` |
-| Payment link | SwipeSimple `lnk_07a13eb404d7f3057a56d56d8bb488c8` |
-| Module system | ESM (`"type": "module"` in `package.json`) |
-| Node bundler | esbuild (Netlify functions) |
-| Edge runtime | Deno (Netlify edge functions) |
-| Rate limiter | `@netlify/blobs` — IP-based, per-function |
-| Lighthouse thresholds | Perf: 0.6 · A11y: 0.8 · Best Practices: 0.8 · SEO: 0.7 |
+Pipeline for anything new: collect → server route → shamrock-leads. A GAS copy is optional and never the record.
 
 ---
 
-## 📋 Resolved Issues (Don't Re-Fix)
+## Technical specifics
 
-These were fixed in the Feb 27 audit. If you see them, they're already handled:
+| Topic | Value in this repo |
+|-------|--------------------|
+| Client mini-app API | `/api/miniapp` (`SHAMROCK_MINIAPP_API`) |
+| GAS env | `GAS_WEB_APP_URL` (alias `GAS_ENDPOINT`). No hardcoded fallback in `netlify/functions/shared/ai-client.mjs`. |
+| GAS body from the server | `text/plain` JSON where those callers set it |
+| Client content type to `/api/miniapp` | `application/json` |
+| Module system | `"type": "module"` in `package.json` |
+| Function bundler | esbuild (`netlify.toml`) |
+| Edge runtime | Deno |
+| Rate limit store | `@netlify/blobs` store `rate-limits` |
+| Lighthouse thresholds | Perf 0.6, a11y 0.8, best practices 0.8, SEO 0.7 (`netlify.toml`) |
+| Node | 22 (`.nvmrc`, CI) |
+| Tests | `npm test` |
 
-- ✅ `idFront` required field removed — skip link works
-- ✅ Tiered location fallback — no more GPS-only failures
-- ✅ All `no-cors` replaced with `gasPost()`
-- ✅ `tg.sendData()` waits for all uploads (`Promise.allSettled`)
-- ✅ `formatPhone()` canonical in `brand.js` only
-- ✅ Selfie confirm dialog before close
-- ✅ Network error shows "Connection Error" (not "Pending")
-- ✅ Skeleton shimmer loading states
-- ✅ Session persistence with `saveFormSession()`
-- ✅ Consent checkbox is 44x44 tap target
+`shared/ai-client.mjs` at the repo root does not exist. The file is `netlify/functions/shared/ai-client.mjs`.
 
 ---
 
-*See also: [TOOLS.md](./TOOLS.md) for the full API map, [AGENTS.md](./AGENTS.md) for who touches what.*
+## Already fixed (do not revert)
+
+- `gasPost` no longer calls GAS from the browser.
+- `no-cors` is not the mini-app fetch mode.
+- `formatPhone` lives in `brand.js`.
+- Document lookup does not pretend GAS has a handler.
+- `/api/send-paperwork` does not send.
+
+See [TOOLS.md](./TOOLS.md) and [AGENTS.md](./AGENTS.md).

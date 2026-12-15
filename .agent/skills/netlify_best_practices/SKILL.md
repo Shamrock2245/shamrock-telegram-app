@@ -1,27 +1,38 @@
 ---
 name: Netlify Best Practices
-description: AI Agent guide on using Netlify Edge Functions, Blobs, and Serverless Functions in the Shamrock Telegram App.
+description: How this Telegram app uses Netlify. Pages collect and display. shamrock-leads is the system of record.
 ---
 
 # Netlify Best Practices — Telegram App
 
-## 🏛 Architecture
-*   **Wix** = Clipboard (main site UI)
-*   **GAS** = Factory (heavy backend logic, PDF, Sheets)
-*   **Netlify** = Edge & Middleware (this repo — low-latency routing, API proxying, caching)
+## Architecture
 
-## 🚀 Edge Functions (`netlify/edge-functions/`)
-Use for intercepting Telegram webhooks that need immediate validation, and for geo-routing users to localized UI.
+- **Telegram pages and Wix** collect and display. No business decisions and no secrets in the client.
+- **shamrock-leads** is the Super CRM: leads, cases, and paperwork state.
+- **This repo** is Netlify relays and edge routing. GAS is a downstream copy for allowlisted actions, not the system of record.
+- **DocuSeal packets** are staff-issued in shamrock-leads. `/api/send-paperwork` stays a 409.
 
-**Rule:** Do NOT use for heavy processing (>10s). Route to GAS instead.
+## Edge functions (`netlify/edge-functions/`)
 
-## 📦 Blobs (`@netlify/blobs`)
-Use for caching user session state mid-intake. Keyed by `chat_id`. Ephemeral only — permanent records go to Google Drive/Sheets.
+Use for voice init, inbound voice, office transfer, county header, and language header.
 
-## 🤖 Serverless Functions (`netlify/functions/`)
-Use for proxying OpenAI/Grok/ElevenLabs API calls. Keep API keys in Netlify Environment Variables, never in frontend code.
+Do not put case decisions or scrapers here. `elevenlabs-init.js` reads memory from shamrock-leads and does not call GAS.
 
-## 🛠 Dev Workflow
-1. `netlify dev` for local testing
-2. All config in `netlify.toml` (no hardcoded redirects in JS)
-3. Functions accessible at `/.netlify/functions/<name>`
+## Blobs (`@netlify/blobs`)
+
+Used for the rate-limit store (`rate-limits`), not for intake drafts. Intake drafts are `sessionStorage` in `shared/brand.js`. Permanent lead and case state goes to shamrock-leads.
+
+`/api/miniapp` fails closed when the rate-limit store errors. Other `checkRateLimit` callers still fail open.
+
+## Functions (`netlify/functions/`)
+
+Proxy OpenAI, Grok, ElevenLabs, shamrock-leads, and GAS. Keys stay in Netlify env vars.
+
+There is no `analyze_risk.js`. Flight-risk scoring is `netlify/functions/risk-score.mjs` (`POST /api/risk-score`).
+
+## Dev workflow
+
+1. Node 22. `npm test` runs `node --test tests/*.mjs`.
+2. Routes are `config.path` on the function or `[[redirects]]` in `netlify.toml`. Both exist. Read the file before assuming `/.netlify/functions/<name>` is the public path.
+3. `netlify dev` is the local Netlify runtime when you need functions. The repo build command is `npm install`.
+4. Do not add a GAS URL or API key to page JavaScript.
