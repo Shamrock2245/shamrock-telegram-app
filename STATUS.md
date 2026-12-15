@@ -2,7 +2,7 @@
 
 > **Last verified against this repo:** 2026-12-15  
 > **Repo:** `Shamrock2245/shamrock-telegram-app`  
-> **Hosting:** Netlify. Public site `https://shamrock-telegram.netlify.app`  
+> **Hosting:** Netlify (the Telegram mini-app site).  
 > **Role:** Telegram clipboard plus thin Netlify relays. Not the Super CRM.
 
 `Shamrock2245/shamrock-leads` is the Super CRM and the system of record for leads, cases, and paperwork state.
@@ -38,7 +38,7 @@ Form drafts use `sessionStorage` in `shared/brand.js`, not `localStorage`.
 |-------|----------------|
 | `POST /api/crm-intake` | Verifies Telegram `initData`, submits to shamrock-leads `/api/intake/submit`. Does not call GAS. Missing CRM key fails the submit. |
 | `POST /api/miniapp` | The only mini-app path to GAS. Key stays server-side. Missing `GAS_WEB_APP_URL` or `GAS_API_KEY` → 503, nothing forwarded. Blobs errors on this route fail closed. |
-| `POST /api/paperwork` | Proxy to shamrock-leads portal routes. Default base `https://leads.shamrockbailbonds.biz` (`LEADS_API_URL` or `CRM_API_URL`). |
+| `POST /api/paperwork` | Proxy to shamrock-leads portal routes. Default base is the shamrock-leads API (`LEADS_API_URL` or `CRM_API_URL`). |
 | `POST /api/elevenlabs-postcall` | JSON to shamrock-leads `/api/paperwork/shannon/post-call` and to GAS. |
 | `POST /api/gas-tool` | GAS relay for an allowlist that still includes a tool named `send_paperwork`. This is not the retired `/api/send-paperwork` route. Fail closed until `EL_TOOL_RELAY_SECRET` is set. |
 | `POST /api/shannon-tool` | GAS relay for `send_sms`, `schedule_callback`, `check_caller_history` only. Fail closed until `SHANNON_TOOL_SECRET` is set. |

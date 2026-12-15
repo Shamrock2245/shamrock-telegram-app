@@ -11,13 +11,13 @@ Pages only collect and display. Secrets stay in Netlify.
 
 | System | Role here | Auth env (names) | Base |
 |--------|-----------|------------------|------|
-| shamrock-leads | Intake, paperwork portal, voice memory, post-call | `GAS_API_KEY` or `LEADS_INTERNAL_TOKEN`. Paperwork proxy uses the leads base URL, not that key. | `SHANNON_LEADS_URL` or `LEADS_API_URL` or `CRM_API_URL`, else `https://leads.shamrockbailbonds.biz` |
+| shamrock-leads | Intake, paperwork portal, voice memory, post-call | `GAS_API_KEY` or `LEADS_INTERNAL_TOKEN`. Paperwork proxy uses the leads base URL, not that key. | `SHANNON_LEADS_URL` or `LEADS_API_URL` or `CRM_API_URL`, else the shamrock-leads API |
 | Google Apps Script | Downstream copy for `/api/miniapp` and some relays | `GAS_WEB_APP_URL` (alias `GAS_ENDPOINT`), `GAS_API_KEY` | Server only. No client constant. |
 | OpenAI | Concierge, charges, explain, summarize, translate, smart-notify, some digests | `OPENAI_API_KEY`, optional `OPENAI_BASE_URL` | OpenAI SDK default, or that base URL |
 | Grok / xAI | `risk-score` (falls back to `OPENAI_API_KEY` if `GROK_API_KEY` is unset) | `GROK_API_KEY` | `https://api.x.ai/v1` |
 | ElevenLabs | Inbound voice register-call | `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID` | `https://api.elevenlabs.io/v1/convai/twilio/register-call` |
 | Twilio | Inbound voice signature and office transfer | `TWILIO_AUTH_TOKEN`, `TWILIO_ACCOUNT_SID`, optional `TWILIO_VOICE_WEBHOOK_URL` | Used from edge functions |
-| DocuSeal | Staff-issued signing pages the paperwork app embeds | Staff session in shamrock-leads | `https://sign.shamrockbailbonds.biz` |
+| DocuSeal | Staff-issued signing pages the paperwork app embeds | Staff session in shamrock-leads | the DocuSeal signing host |
 | SwipeSimple | Payment link opened by the payment page | None in this repo | `SHAMROCK_PAYMENT_LINK` in `shared/brand.js` |
 
 SignNow is retired. This repo has no Slack webhook env var. Alerts that go to Slack are GAS `post_slack_message` from the server.

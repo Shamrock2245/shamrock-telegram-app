@@ -48,7 +48,7 @@ Do not invent company details.
 | Phone debounce | `debounce()` in `brand.js` defaults to 300ms. |
 | `brand.js` before `app.js` | Pages depend on `gasPost`, `miniappPost`, `formatPhone`, `tg`. |
 | Fail closed | Missing GAS URL, GAS key, `EL_TOOL_RELAY_SECRET`, or `SHANNON_TOOL_SECRET` means no forward. `/api/miniapp` rate-limit store errors return 503. Do not fill missing case data with a guess. |
-| DocuSeal | Sole signing host in this app: `https://sign.shamrockbailbonds.biz`. Staff-issued in shamrock-leads. |
+| DocuSeal | The DocuSeal signing host. Packets are staff-issued in shamrock-leads. |
 
 ---
 

@@ -54,7 +54,7 @@ Telegram page (no secrets, no case decisions)
 
 GAS is a downstream path for those mini-app actions and for some voice-tool relays. It is not the system of record. The `/exec` URL is the Netlify env var `GAS_WEB_APP_URL` (legacy alias `GAS_ENDPOINT`). This repo does not pin a GAS deployment id, and the browser has no GAS URL fallback. If the URL or `GAS_API_KEY` is missing, `/api/miniapp` returns 503 and forwards nothing.
 
-DocuSeal (`https://sign.shamrockbailbonds.biz`) is the signing host. Packets are staff-issued in shamrock-leads. SignNow is retired.
+DocuSeal is the signing host. Packets are staff-issued in shamrock-leads. SignNow is retired.
 
 ---
 
