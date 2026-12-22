@@ -296,3 +296,35 @@ html[data-tg-theme="1"] .shamrock-btn-primary {
     border-left: none;
     transform: rotate(45deg) translateY(-2px);
 }
+
+/* ── Focus & Reduced-Motion Baseline (21ar/open-ui) ── */
+.shamrock-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+.shamrock-btn:focus-visible,
+.consent-label input[type="checkbox"]:focus-visible ~ .checkmark,
+a:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--shamrock-emerald, #10B981);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shamrock-spinner {
+        animation: shamrock-spin 6s linear infinite;
+    }
+    .skeleton-loading .case-card,
+    .skeleton-loading .status-card,
+    .skeleton-loading .info-row {
+        animation: none;
+    }
+    .shamrock-btn,
+    .consent-label .checkmark {
+        transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .shamrock-btn:hover,
+    .shamrock-btn:active {
+        transform: none;
+    }
+}

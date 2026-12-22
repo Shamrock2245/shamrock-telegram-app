@@ -16,7 +16,7 @@
         (function () { var t = localStorage.getItem('shamrock-theme'); document.documentElement.setAttribute('data-theme', t || 'dark') })();
     </script>
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-    <link rel="stylesheet" href="shared/theme.css?v=35340b6526">
+    <link rel="stylesheet" href="shared/theme.css?v=84c2b0846f">
     <style>
         .app-grid {
             display: grid;
@@ -65,12 +65,39 @@
             padding: var(--space-lg);
             text-decoration: none;
             color: var(--text-primary);
-            transition: all var(--transition-base);
+            min-height: 76px;
+            touch-action: manipulation;
+            transition: transform var(--transition-base), box-shadow var(--transition-base), border-color var(--transition-base);
         }
 
         .app-card:hover {
             transform: translateY(-2px);
             box-shadow: var(--shadow-lg), var(--shadow-glow);
+        }
+
+        .app-card:focus-visible {
+            outline: 2px solid var(--shamrock-emerald);
+            outline-offset: 2px;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .app-card {
+                animation: tgCardIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+            }
+            .app-card:nth-of-type(2) { animation-delay: 0.04s; }
+            .app-card:nth-of-type(3) { animation-delay: 0.08s; }
+            .app-card:nth-of-type(4) { animation-delay: 0.12s; }
+            .app-card:nth-of-type(5) { animation-delay: 0.16s; }
+            .app-card:nth-of-type(6) { animation-delay: 0.2s; }
+            .app-card:nth-of-type(7) { animation-delay: 0.24s; }
+        }
+        @keyframes tgCardIn {
+            from { opacity: 0; transform: translate3d(0, 8px, 0); }
+            to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .app-card { animation: none; transition: border-color 0.12s ease, box-shadow 0.12s ease; }
+            .app-card:hover { transform: none; }
         }
 
         .app-card .icon {
