@@ -5,12 +5,12 @@
     "private": true,
     "type": "module",
     "dependencies": {
-        "openai": "^7.77.0",
-        "@netlify/functions": "^7.1.0",
-        "@netlify/blobs": "^11.1.14"
+        "openai": "^7.82.1",
+        "@netlify/functions": "^7.1.1",
+        "@netlify/blobs": "^11.1.15"
     },
     "devDependencies": {
-        "@netlify/plugin-lighthouse": "^6.0.1"
+        "@netlify/plugin-lighthouse": "^6.0.6"
     },
     "scripts": {
         "stamp-assets": "node scripts/stamp-asset-versions.mjs --write",
